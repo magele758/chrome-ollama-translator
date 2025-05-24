@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>拖拽和菜单位置测试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            background: #f0f0f0;
+        }
+        .test-panel {
+            background: white;
+            border: 2px solid #4CAF50;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 20px 0;
+        }
+        .test-step {
+            background: #e8f5e8;
+            border-left: 4px solid #4CAF50;
+            padding: 10px;
+            margin: 10px 0;
+        }
+        .important {
+            background: #fff3e0;
+            border: 1px solid #ff9800;
+            border-radius: 4px;
+            padding: 10px;
+            margin: 10px 0;
+        }
+    </style>
+</head>
+<body>
+    <h1>🔧 拖拽和菜单位置修复测试</h1>
+
+    <div class="test-panel">
+        <h3>测试目标</h3>
+        <ul>
+            <li>✅ 菜单显示在icon的左下方</li>
+            <li>✅ 拖拽功能正常工作</li>
+            <li>✅ 拖拽手柄有正确的hover效果</li>
+        </ul>
+    </div>
+
+    <div class="test-panel">
+        <h3>菜单位置测试</h3>
+        <div class="test-step">
+            <strong>步骤1</strong>: 点击悬浮按钮的主图标（🌐）
+        </div>
+        <div class="test-step">
+            <strong>预期</strong>: 菜单应该出现在按钮的左下方，紧挨着按钮
+        </div>
+        <div class="test-step">
+            <strong>验证</strong>: 菜单不应该遮挡按钮，位置应该合理
+        </div>
+    </div>
+
+    <div class="test-panel">
+        <h3>拖拽功能测试</h3>
+        <div class="test-step">
+            <strong>步骤1</strong>: 将鼠标悬停在按钮右上角的"⋮⋮"拖拽手柄上
+        </div>
+        <div class="test-step">
+            <strong>预期1</strong>: 拖拽手柄应该有高亮效果，鼠标变成grab图标
+        </div>
+        <div class="test-step">
+            <strong>步骤2</strong>: 按下鼠标左键并拖动
+        </div>
+        <div class="test-step">
+            <strong>预期2</strong>: 按钮应该跟随鼠标移动，鼠标变成grabbing图标
+        </div>
+        <div class="test-step">
+            <strong>步骤3</strong>: 释放鼠标
+        </div>
+        <div class="test-step">
+            <strong>预期3</strong>: 按钮停在新位置，位置被保存
+        </div>
+    </div>
+
+    <div class="important">
+        <h4>🔍 调试信息检查</h4>
+        <p>打开开发者工具(F12) → Console，应该看到：</p>
+        <ul>
+            <li>"拖拽事件绑定到手柄: [object HTMLDivElement]"</li>
+            <li>鼠标悬停: "🔍 鼠标进入拖拽手柄"</li>
+            <li>鼠标点击: "🖱️ 拖拽手柄被点击"</li>
+            <li>开始拖拽: "拖拽偏移量: {x: xx, y: xx}"</li>
+        </ul>
+    </div>
+
+    <div class="test-panel">
+        <h3>功能验证清单</h3>
+        <p>完成测试后，确认以下功能：</p>
+        <ul>
+            <li>[ ] 按钮显示为圆形蓝紫色渐变</li>
+            <li>[ ] 点击主图标显示菜单</li>
+            <li>[ ] 菜单位置在按钮左下方</li>
+            <li>[ ] 拖拽手柄可见且有hover效果</li>
+            <li>[ ] 拖拽手柄可以正常拖动按钮</li>
+            <li>[ ] 拖拽时按钮有放大效果</li>
+            <li>[ ] 释放后位置被保存</li>
+        </ul>
+    </div>
+
+    <div style="height: 200px; text-align: center; padding-top: 80px; color: #999;">
+        <p>页面底部区域 - 用于测试拖拽到不同位置</p>
+        <p>Some English text for translation testing.</p>
+        <p>这里有一些中文文本可以用来测试翻译功能。</p>
+    </div>
+
+    <script>
+        // 等待扩展加载
+        setTimeout(() => {
+            const button = document.getElementById('smart-translator-btn');
+            const dragHandle = button?.querySelector('.drag-handle');
+
+            if (button) {
+                console.log('✅ 按钮已找到');
+                if (dragHandle) {
+                    console.log('✅ 拖拽手柄已找到');
+                    console.log('拖拽手柄样式:', dragHandle.style.cssText);
+                } else {
+                    console.log('❌ 拖拽手柄未找到');
+                }
+            } else {
+                console.log('❌ 按钮未找到');
+            }
+        }, 2000);
+    </script>
+</body>
+</html>

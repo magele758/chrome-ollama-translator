@@ -1,44 +1,154 @@
 // 增强版内容脚本 - 智能翻译系统
 class SmartWebTranslator {
   constructor() {
-    this.isTranslating = false;
-    this.abortController = null; // 用于中止翻译
-    this.translationQueue = []; // 翻译队列
-    this.settings = null;
-    this.translationCache = new Map(); // 翻译缓存
-    this.translatedElements = new Map(); // 已翻译元素映射
-    this.originalTexts = new Map(); // 存储原始文本
-    this.selectedText = '';
-    this.selectionPopup = null;
+    console.log('🏗️ SmartWebTranslator constructor called');
 
-    // 拖拽相关属性
-    this.isDragging = false;
-    this.dragOffset = { x: 0, y: 0 };
-    this.buttonPosition = { x: window.innerWidth - 70, y: window.innerHeight - 70 }; // 默认位置
+    try {
+      this.isTranslating = false;
+      this.abortController = null; // 用于中止翻译
+      this.translationQueue = []; // 翻译队列
+      this.settings = null;
+      this.translationCache = new Map(); // 翻译缓存
+      this.translatedElements = new Map(); // 已翻译元素映射
+      this.originalTexts = new Map(); // 存储原始文本
+      this.selectedText = '';
+      this.selectionPopup = null;
 
-    this.init();
+      // 拖拽相关属性
+      this.isDragging = false;
+      this.dragOffset = { x: 0, y: 0 };
+      this.buttonPosition = { x: window.innerWidth - 70, y: window.innerHeight - 70 }; // 默认位置
+
+      // 标记实例状态
+      this.isInitialized = false;
+      this.initializationPromise = null;
+
+      console.log('✅ SmartWebTranslator属性初始化完成');
+      console.log('🚀 开始异步初始化...');
+
+      // 开始异步初始化
+      this.initializationPromise = this.init().then(() => {
+        this.isInitialized = true;
+        console.log('🎉 SmartWebTranslator异步初始化完成');
+
+        // 确保全局变量被正确设置
+        if (!window.smartTranslator) {
+          window.smartTranslator = this;
+          console.log('🔧 异步初始化后设置全局变量');
+        }
+        return this;
+      }).catch(error => {
+        console.error('💥 异步初始化失败:', error);
+        console.error('错误详情:', error.stack);
+        // 不要抛出错误，让构造函数正常完成
+        this.isInitialized = false;
+        return this;
+      });
+
+      console.log('✅ SmartWebTranslator构造函数完成');
+
+    } catch (error) {
+      console.error('💥 构造函数执行错误:', error);
+      console.error('错误堆栈:', error.stack);
+      // 即使出错也要确保实例基本可用
+      this.isInitialized = false;
+      this.initializationPromise = Promise.resolve(this);
+    }
   }
 
   async init() {
-    this.settings = await this.getSettings();
-    this.loadButtonPosition(); // 加载保存的位置
-    this.createFloatingButton();
-    this.initSelectionTranslation();
-    this.initKeyboardShortcuts();
+    console.log('SmartWebTranslator initializing...');
+
+    try {
+      this.settings = await this.getSettings();
+      console.log('Settings loaded:', this.settings);
+    } catch (error) {
+      console.error('Error loading settings:', error);
+      // 使用默认设置
+      this.settings = {
+        isEnabled: true,
+        model: 'qwen3:latest',
+        targetLanguage: 'zh-CN',
+        maxTextLength: 300,
+        concurrentLimit: 3,
+        batchSize: 5
+      };
+    }
+
+    try {
+      this.loadButtonPosition(); // 加载保存的位置
+      console.log('Button position loaded:', this.buttonPosition);
+    } catch (error) {
+      console.error('Error loading button position:', error);
+    }
+
+    try {
+      this.createFloatingButton();
+      console.log('Floating button created successfully');
+    } catch (error) {
+      console.error('Error creating floating button:', error);
+    }
+
+    try {
+      this.initSelectionTranslation();
+      this.initKeyboardShortcuts();
+      console.log('Selection translation and keyboard shortcuts initialized');
+    } catch (error) {
+      console.error('Error initializing additional features:', error);
+    }
+
+    console.log('SmartWebTranslator initialized successfully');
 
     // 监听设置变化
-    chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
-      if (request.action === 'toggleTranslation') {
-        this.togglePageTranslation();
-      }
-    });
+    try {
+      chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
+        if (request.action === 'toggleTranslation') {
+          this.togglePageTranslation();
+        }
+      });
+    } catch (error) {
+      console.error('Error setting up message listener:', error);
+    }
   }
 
   async getSettings() {
     return new Promise((resolve) => {
-      chrome.runtime.sendMessage({ action: 'getSettings' }, (response) => {
-        resolve(response);
-      });
+      try {
+        chrome.runtime.sendMessage({ action: 'getSettings' }, (response) => {
+          if (chrome.runtime.lastError) {
+            console.warn('Error getting settings:', chrome.runtime.lastError);
+            // 返回默认设置
+            resolve({
+              isEnabled: true,
+              model: 'qwen3:latest',
+              targetLanguage: 'zh-CN',
+              maxTextLength: 300,
+              concurrentLimit: 3,
+              batchSize: 5
+            });
+          } else {
+            resolve(response || {
+              isEnabled: true,
+              model: 'qwen3:latest',
+              targetLanguage: 'zh-CN',
+              maxTextLength: 300,
+              concurrentLimit: 3,
+              batchSize: 5
+            });
+          }
+        });
+      } catch (error) {
+        console.error('Error in getSettings:', error);
+        // 返回默认设置
+        resolve({
+          isEnabled: true,
+          model: 'qwen3:latest',
+          targetLanguage: 'zh-CN',
+          maxTextLength: 300,
+          concurrentLimit: 3,
+          batchSize: 5
+        });
+      }
     });
   }
 
@@ -64,329 +174,302 @@ class SmartWebTranslator {
 
   // 创建浮动按钮
   createFloatingButton() {
+    console.log('Creating floating button...');
+
     const button = document.createElement('div');
     button.id = 'smart-translator-btn';
-    button.style.left = this.buttonPosition.x + 'px';
-    button.style.top = this.buttonPosition.y + 'px';
+
+    // 直接设置按钮的内联样式
+    button.style.cssText = `
+      position: fixed !important;
+      left: ${this.buttonPosition.x}px !important;
+      top: ${this.buttonPosition.y}px !important;
+      z-index: 10000 !important;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+      user-select: none !important;
+      pointer-events: auto !important;
+    `;
 
     button.innerHTML = `
-      <div class="translator-icon" id="translator-icon">
-        <span class="icon-text">🌐</span>
-        <div class="drag-handle" title="拖拽移动">⋮⋮</div>
+      <div class="translator-icon" id="translator-icon" style="
+        width: 50px !important;
+        height: 50px !important;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%) !important;
+        border-radius: 50% !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        font-size: 20px !important;
+        cursor: pointer !important;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.15) !important;
+        transition: all 0.3s ease !important;
+        position: relative !important;
+        overflow: hidden !important;
+      ">
+        <span class="icon-text" style="
+          z-index: 2 !important;
+          pointer-events: none !important;
+          color: white !important;
+        ">🌐</span>
+        <div class="drag-handle" title="拖拽移动" style="
+          position: absolute !important;
+          top: 2px !important;
+          right: 2px !important;
+          font-size: 8px !important;
+          line-height: 1 !important;
+          color: rgba(255,255,255,0.6) !important;
+          cursor: grab !important;
+          padding: 2px !important;
+          border-radius: 2px !important;
+          transition: all 0.2s ease !important;
+          pointer-events: auto !important;
+          z-index: 3 !important;
+          width: 12px !important;
+          height: 12px !important;
+          display: flex !important;
+          align-items: center !important;
+          justify-content: center !important;
+        ">⋮⋮</div>
       </div>
-      <div class="translator-menu menu-bottom" style="display: none;">
-        <div class="menu-item" id="translate-page">
-          <span class="menu-icon">📄</span>
+      <div class="translator-menu menu-left-bottom" id="translator-menu" style="
+        display: none !important;
+        position: fixed !important;
+        background: white !important;
+        border-radius: 12px !important;
+        box-shadow: 0 8px 32px rgba(0,0,0,0.25) !important;
+        padding: 8px !important;
+        min-width: 160px !important;
+        border: 2px solid #667eea !important;
+        z-index: 10001 !important;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+      ">
+        <div class="menu-item" id="translate-page" style="
+          display: flex !important;
+          align-items: center !important;
+          padding: 10px 12px !important;
+          cursor: pointer !important;
+          border-radius: 8px !important;
+          transition: all 0.2s ease !important;
+          font-size: 13px !important;
+          color: #333 !important;
+          margin: 2px 0 !important;
+        ">
+          <span class="menu-icon" style="margin-right: 8px !important; font-size: 14px !important;">📄</span>
           <span>翻译页面</span>
         </div>
-        <div class="menu-item" id="stop-translation" style="display: none;">
-          <span class="menu-icon">⏹️</span>
+        <div class="menu-item" id="stop-translation" style="
+          display: none !important;
+          align-items: center !important;
+          padding: 10px 12px !important;
+          cursor: pointer !important;
+          border-radius: 8px !important;
+          transition: all 0.2s ease !important;
+          font-size: 13px !important;
+          color: #333 !important;
+          margin: 2px 0 !important;
+        ">
+          <span class="menu-icon" style="margin-right: 8px !important; font-size: 14px !important;">⏹️</span>
           <span>停止翻译</span>
         </div>
-        <div class="menu-item" id="toggle-display">
-          <span class="menu-icon">👁️</span>
+        <div class="menu-item" id="toggle-display" style="
+          display: flex !important;
+          align-items: center !important;
+          padding: 10px 12px !important;
+          cursor: pointer !important;
+          border-radius: 8px !important;
+          transition: all 0.2s ease !important;
+          font-size: 13px !important;
+          color: #333 !important;
+          margin: 2px 0 !important;
+        ">
+          <span class="menu-icon" style="margin-right: 8px !important; font-size: 14px !important;">👁️</span>
           <span>切换显示</span>
         </div>
-        <div class="menu-item" id="clear-translations">
-          <span class="menu-icon">🧹</span>
+        <div class="menu-item" id="clear-translations" style="
+          display: flex !important;
+          align-items: center !important;
+          padding: 10px 12px !important;
+          cursor: pointer !important;
+          border-radius: 8px !important;
+          transition: all 0.2s ease !important;
+          font-size: 13px !important;
+          color: #333 !important;
+          margin: 2px 0 !important;
+        ">
+          <span class="menu-icon" style="margin-right: 8px !important; font-size: 14px !important;">🧹</span>
           <span>清除翻译</span>
         </div>
-        <div class="menu-item" id="open-settings">
-          <span class="menu-icon">⚙️</span>
+        <div class="menu-item" id="open-settings" style="
+          display: flex !important;
+          align-items: center !important;
+          padding: 10px 12px !important;
+          cursor: pointer !important;
+          border-radius: 8px !important;
+          transition: all 0.2s ease !important;
+          font-size: 13px !important;
+          color: #333 !important;
+          margin: 2px 0 !important;
+        ">
+          <span class="menu-icon" style="margin-right: 8px !important; font-size: 14px !important;">⚙️</span>
           <span>设置</span>
         </div>
       </div>
-      <div class="translation-progress" id="translation-progress" style="display: none;">
-        <div class="progress-bar">
-          <div class="progress-fill"></div>
+      <div class="translation-progress" id="translation-progress" style="
+        display: none !important;
+        position: absolute !important;
+        bottom: -40px !important;
+        right: 0 !important;
+        background: rgba(255,255,255,0.95) !important;
+        border-radius: 8px !important;
+        padding: 8px 12px !important;
+        min-width: 120px !important;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.15) !important;
+        border: 1px solid #667eea !important;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+      ">
+        <div class="progress-bar" style="
+          width: 100% !important;
+          height: 4px !important;
+          background: #f0f0f0 !important;
+          border-radius: 2px !important;
+          overflow: hidden !important;
+          margin-bottom: 4px !important;
+        ">
+          <div class="progress-fill" style="
+            height: 100% !important;
+            background: linear-gradient(90deg, #667eea, #764ba2) !important;
+            transition: width 0.3s ease !important;
+            width: 0% !important;
+          "></div>
         </div>
-        <div class="progress-text">翻译中... 0/0</div>
+        <div class="progress-text" style="
+          font-size: 11px !important;
+          color: #666 !important;
+          text-align: center !important;
+        ">翻译中... 0/0</div>
       </div>
     `;
 
-    // 添加CSS样式
+    console.log('Button HTML created with inline styles');
+
+    // 添加基础的CSS动画支持
     const style = document.createElement('style');
     style.textContent = `
-      #smart-translator-btn {
-        position: fixed;
-        z-index: 10000;
-        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-        user-select: none;
-      }
-
-      .translator-icon {
-        width: 50px;
-        height: 50px;
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        border-radius: 50%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 20px;
-        cursor: pointer;
-        box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-        transition: all 0.3s ease;
-        position: relative;
-        overflow: hidden;
+      @keyframes pulse {
+        0% { box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3) !important; }
+        50% { box-shadow: 0 6px 20px rgba(102, 126, 234, 0.6) !important; }
+        100% { box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3) !important; }
       }
 
       .translator-icon:hover {
-        transform: scale(1.05);
-        box-shadow: 0 6px 20px rgba(0,0,0,0.2);
-      }
-
-      .translator-icon.dragging {
-        transform: scale(1.1);
-        box-shadow: 0 8px 25px rgba(0,0,0,0.3);
-        cursor: grabbing !important;
-      }
-
-      .icon-text {
-        z-index: 2;
-        pointer-events: none;
-      }
-
-      .drag-handle {
-        position: absolute;
-        top: 2px;
-        right: 2px;
-        font-size: 8px;
-        line-height: 1;
-        color: rgba(255,255,255,0.6);
-        cursor: grab;
-        padding: 2px;
-        border-radius: 2px;
-        transition: all 0.2s ease;
-      }
-
-      .drag-handle:hover {
-        background: rgba(255,255,255,0.2);
-        color: rgba(255,255,255,0.9);
-      }
-
-      .drag-handle:active {
-        cursor: grabbing;
-      }
-
-      .translator-menu {
-        position: absolute;
-        background: white;
-        border-radius: 12px;
-        box-shadow: 0 8px 32px rgba(0,0,0,0.25);
-        padding: 8px;
-        min-width: 160px;
-        border: 2px solid #667eea;
-        transform-origin: bottom right;
-        z-index: 10001;
-        opacity: 1;
-      }
-
-      .translator-menu.menu-bottom {
-        bottom: 60px;
-        right: 0;
-        transform-origin: bottom right;
-      }
-
-      .translator-menu.menu-top {
-        top: 60px;
-        right: 0;
-        transform-origin: top right;
-      }
-
-      @keyframes menuSlideIn {
-        from {
-          opacity: 0;
-          transform: scale(0.8) translateY(10px);
-        }
-        to {
-          opacity: 1;
-          transform: scale(1) translateY(0);
-        }
-      }
-
-      .menu-item {
-        display: flex;
-        align-items: center;
-        padding: 12px;
-        cursor: pointer;
-        border-radius: 8px;
-        transition: background-color 0.2s;
-        font-size: 14px;
-        color: #333;
-      }
-
-      .menu-item:hover {
-        background-color: #f5f5f5;
-      }
-
-      .menu-icon {
-        margin-right: 8px;
-        font-size: 16px;
-      }
-
-      .translation-progress {
-        position: absolute;
-        top: -45px;
-        left: -25px;
-        right: -25px;
-        background: white;
-        border-radius: 20px;
-        padding: 8px 12px;
-        box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-        border: 1px solid #e0e0e0;
-      }
-
-      .progress-bar {
-        width: 100%;
-        height: 4px;
-        background: #f0f0f0;
-        border-radius: 2px;
-        overflow: hidden;
-        margin-bottom: 6px;
-      }
-
-      .progress-fill {
-        height: 100%;
-        background: linear-gradient(90deg, #667eea, #764ba2);
-        border-radius: 2px;
-        transition: width 0.3s ease;
-        width: 0%;
-      }
-
-      .progress-text {
-        font-size: 12px;
-        color: #666;
-        text-align: center;
-        line-height: 1;
-      }
-
-      .translated-element {
-        background: linear-gradient(90deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%);
-        border-left: 3px solid #667eea;
-        padding: 2px 6px;
-        border-radius: 3px;
-        transition: all 0.3s ease;
-        position: relative;
-      }
-
-      .translated-element:hover {
-        background: linear-gradient(90deg, rgba(102, 126, 234, 0.2) 0%, rgba(118, 75, 162, 0.2) 100%);
-        box-shadow: 0 2px 8px rgba(102, 126, 234, 0.3);
-      }
-
-      .translated-element::after {
-        content: "🔄";
-        position: absolute;
-        top: -8px;
-        right: -8px;
-        background: #667eea;
-        color: white;
-        border-radius: 50%;
-        width: 16px;
-        height: 16px;
-        font-size: 10px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        opacity: 0;
-        transition: opacity 0.3s ease;
-      }
-
-      .translated-element:hover::after {
-        opacity: 1;
-      }
-
-      .selection-popup {
-        position: absolute;
-        background: white;
-        border: 1px solid #ddd;
-        border-radius: 8px;
-        padding: 12px;
-        box-shadow: 0 4px 20px rgba(0,0,0,0.15);
-        z-index: 10001;
-        max-width: 300px;
-        font-size: 14px;
-        line-height: 1.4;
-      }
-
-      .selection-popup .original-text {
-        color: #333;
-        margin-bottom: 8px;
-        padding-bottom: 8px;
-        border-bottom: 1px solid #eee;
-      }
-
-      .selection-popup .translated-text {
-        color: #666;
-      }
-
-      .loading-spinner {
-        display: inline-block;
-        width: 12px;
-        height: 12px;
-        border: 2px solid #f3f3f3;
-        border-top: 2px solid #3498db;
-        border-radius: 50%;
-        animation: spin 1s linear infinite;
-      }
-
-      @keyframes spin {
-        0% { transform: rotate(0deg); }
-        100% { transform: rotate(360deg); }
-      }
-
-      /* 拖拽时的辅助样式 */
-      body.dragging-translator {
-        user-select: none;
+        transform: scale(1.05) !important;
+        box-shadow: 0 6px 20px rgba(0,0,0,0.2) !important;
       }
 
       .translator-icon.translating {
-        animation: pulse 2s infinite;
+        animation: pulse 2s infinite !important;
       }
 
-      @keyframes pulse {
-        0% { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
-        50% { background: linear-gradient(135deg, #28a745 0%, #20c997 100%); }
-        100% { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+      .translator-icon.dragging {
+        transform: scale(1.1) !important;
+        box-shadow: 0 8px 25px rgba(0,0,0,0.3) !important;
+        cursor: grabbing !important;
+      }
+
+      .drag-handle:hover {
+        background: rgba(255,255,255,0.3) !important;
+        color: rgba(255,255,255,1) !important;
+        transform: scale(1.2) !important;
+      }
+
+      .drag-handle:active {
+        cursor: grabbing !important;
+        background: rgba(255,255,255,0.4) !important;
+      }
+
+      .menu-item:hover {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%) !important;
+        color: white !important;
+        transform: translateX(2px) !important;
       }
     `;
 
     document.head.appendChild(style);
     document.body.appendChild(button);
 
+    console.log('Button added to DOM with inline styles');
+
     // 添加事件监听
-    this.attachButtonEvents(button);
-    this.attachDragEvents(button);
+    try {
+      this.attachButtonEvents(button);
+      this.attachDragEvents(button);
+      console.log('Events attached successfully');
+    } catch (error) {
+      console.error('Error attaching events:', error);
+    }
   }
 
   attachButtonEvents(button) {
     const icon = button.querySelector('.translator-icon');
     const menu = button.querySelector('.translator-menu');
 
-    // 注意：点击事件由拖拽处理逻辑统一管理，这里不再单独处理
+    // 简化点击事件处理，避免与拖拽冲突
+    icon.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
 
-    button.querySelector('#translate-page').addEventListener('click', () => {
+      // 如果正在拖拽，不处理点击
+      if (this.isDragging) {
+        return;
+      }
+
+      console.log('Icon clicked, menu display:', menu.style.display);
+
+      const isVisible = menu.style.display === 'block';
+      if (!isVisible) {
+        // 定位菜单到左下角
+        this.positionMenuLeftBottom(menu);
+        menu.style.display = 'block';
+        console.log('Menu shown');
+      } else {
+        menu.style.display = 'none';
+        console.log('Menu hidden');
+      }
+    });
+
+    button.querySelector('#translate-page').addEventListener('click', (e) => {
+      e.stopPropagation();
       this.translatePage();
       menu.style.display = 'none';
     });
 
-    button.querySelector('#stop-translation').addEventListener('click', () => {
+    button.querySelector('#stop-translation').addEventListener('click', (e) => {
+      e.stopPropagation();
       this.stopTranslation();
       menu.style.display = 'none';
     });
 
-    button.querySelector('#toggle-display').addEventListener('click', () => {
+    button.querySelector('#toggle-display').addEventListener('click', (e) => {
+      e.stopPropagation();
       this.toggleTranslationDisplay();
       menu.style.display = 'none';
     });
 
-    button.querySelector('#clear-translations').addEventListener('click', () => {
+    button.querySelector('#clear-translations').addEventListener('click', (e) => {
+      e.stopPropagation();
       this.clearAllTranslations();
       menu.style.display = 'none';
     });
 
-    button.querySelector('#open-settings').addEventListener('click', () => {
-      chrome.runtime.openOptionsPage();
+    button.querySelector('#open-settings').addEventListener('click', (e) => {
+      e.stopPropagation();
+      try {
+        // 通过background script打开设置页面
+        chrome.runtime.sendMessage({ action: 'openOptionsPage' });
+      } catch (error) {
+        console.warn('无法打开设置页面:', error);
+        this.showNotification('设置功能暂不可用', 'warning');
+      }
       menu.style.display = 'none';
     });
 
@@ -400,126 +483,111 @@ class SmartWebTranslator {
 
   // 添加拖拽功能
   attachDragEvents(button) {
-    const icon = button.querySelector('.translator-icon');
     const dragHandle = button.querySelector('.drag-handle');
     const menu = button.querySelector('.translator-menu');
 
-    let startPosition = { x: 0, y: 0 };
-    let startTime = 0;
-
-    // 在拖拽手柄和图标上都可以开始拖拽
-    [dragHandle, icon].forEach(element => {
-      element.addEventListener('mousedown', (e) => {
-        // 防止文本选择
-        e.preventDefault();
-
-        // 记录起始信息
-        startPosition = { x: e.clientX, y: e.clientY };
-        startTime = Date.now();
-
-        // 先关闭菜单
-        menu.style.display = 'none';
-
-        this.isDragging = false; // 初始状态不是拖拽
-        document.body.classList.add('dragging-translator');
-
-        // 计算鼠标相对于按钮的偏移
-        const rect = button.getBoundingClientRect();
-        this.dragOffset = {
-          x: e.clientX - rect.left,
-          y: e.clientY - rect.top
-        };
-
-        // 添加全局移动和释放事件
-        document.addEventListener('mousemove', this.handleMouseMove);
-        document.addEventListener('mouseup', this.handleMouseUp);
-      });
-    });
-
-    // 存储起始位置和菜单引用，供其他方法使用
-    this.startPosition = startPosition;
-    this.startTime = startTime;
-  }
-
-  handleMouseMove = (e) => {
-    // 如果鼠标移动超过阈值，才认为是拖拽
-    const distance = Math.sqrt(
-      Math.pow(e.clientX - this.startPosition.x, 2) +
-      Math.pow(e.clientY - this.startPosition.y, 2)
-    );
-
-    if (distance > 5 && !this.isDragging) {
-      this.isDragging = true;
-      const icon = document.querySelector('.translator-icon');
-      if (icon) {
-        icon.classList.add('dragging');
-      }
-    }
-
-    if (!this.isDragging) return;
-
-    e.preventDefault();
-
-    // 计算新位置
-    let newX = e.clientX - this.dragOffset.x;
-    let newY = e.clientY - this.dragOffset.y;
-
-    // 限制在视窗范围内
-    newX = Math.max(10, Math.min(newX, window.innerWidth - 60));
-    newY = Math.max(60, Math.min(newY, window.innerHeight - 60));
-
-    // 更新位置
-    this.buttonPosition = { x: newX, y: newY };
-    const button = document.getElementById('smart-translator-btn');
-    if (button) {
-      button.style.left = newX + 'px';
-      button.style.top = newY + 'px';
-    }
-  }
-
-  handleMouseUp = (e) => {
-    document.body.classList.remove('dragging-translator');
-
-    const icon = document.querySelector('.translator-icon');
-    if (icon) {
-      icon.classList.remove('dragging');
-    }
-
-    // 移除全局事件监听器
-    document.removeEventListener('mousemove', this.handleMouseMove);
-    document.removeEventListener('mouseup', this.handleMouseUp);
-
-    // 如果是拖拽，保存位置
-    if (this.isDragging) {
-      this.saveButtonPosition();
-      this.isDragging = false;
+    if (!dragHandle) {
+      console.error('拖拽手柄未找到！');
       return;
     }
 
-    // 如果不是拖拽（鼠标移动距离小），则认为是点击
-    const dragDistance = Math.sqrt(
-      Math.pow(e.clientX - this.startPosition.x, 2) +
-      Math.pow(e.clientY - this.startPosition.y, 2)
-    );
+    console.log('拖拽事件绑定到手柄:', dragHandle);
 
-    const timeDiff = Date.now() - this.startTime;
+    let startX, startY, startLeft, startTop;
 
-    // 判断为点击：移动距离小于5px且时间短于300ms
-    if (dragDistance < 5 && timeDiff < 300) {
-      const menu = document.querySelector('.translator-menu');
-      if (menu) {
-        const isVisible = menu.style.display === 'block';
+    // 简化的拖拽实现
+    dragHandle.onmousedown = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
 
-        if (!isVisible) {
-          // 计算菜单应该显示在上方还是下方
-          this.positionMenu(menu);
-        }
+      console.log('🖱️ 拖拽开始');
 
-        menu.style.display = isVisible ? 'none' : 'block';
-      }
-    }
+      // 关闭菜单
+      menu.style.display = 'none';
 
-    this.isDragging = false;
+      // 获取初始位置
+      startX = e.clientX;
+      startY = e.clientY;
+      startLeft = parseInt(button.style.left) || this.buttonPosition.x;
+      startTop = parseInt(button.style.top) || this.buttonPosition.y;
+
+      // 添加拖拽样式
+      button.querySelector('.translator-icon').classList.add('dragging');
+
+      // 全局鼠标事件
+      document.onmousemove = (e) => {
+        e.preventDefault();
+
+        const newLeft = startLeft + e.clientX - startX;
+        const newTop = startTop + e.clientY - startY;
+
+        // 限制在视窗内
+        const maxLeft = window.innerWidth - 60;
+        const maxTop = window.innerHeight - 60;
+
+        const finalLeft = Math.max(10, Math.min(newLeft, maxLeft));
+        const finalTop = Math.max(10, Math.min(newTop, maxTop));
+
+        // 更新位置
+        button.style.left = finalLeft + 'px';
+        button.style.top = finalTop + 'px';
+
+        this.buttonPosition = { x: finalLeft, y: finalTop };
+      };
+
+      document.onmouseup = () => {
+        console.log('🖱️ 拖拽结束');
+
+        // 清理事件
+        document.onmousemove = null;
+        document.onmouseup = null;
+
+        // 移除拖拽样式
+        button.querySelector('.translator-icon').classList.remove('dragging');
+
+        // 保存位置
+        this.saveButtonPosition();
+      };
+    };
+
+    // 手柄hover效果
+    dragHandle.onmouseenter = () => {
+      console.log('🔍 鼠标进入拖拽手柄');
+      dragHandle.style.background = 'rgba(255,255,255,0.3)';
+    };
+
+    dragHandle.onmouseleave = () => {
+      console.log('🔍 鼠标离开拖拽手柄');
+      dragHandle.style.background = '';
+    };
+  }
+
+  // 定位菜单到左下角
+  positionMenuLeftBottom(menu) {
+    const button = document.getElementById('smart-translator-btn');
+    if (!button) return;
+
+    const buttonRect = button.getBoundingClientRect();
+
+    // 计算菜单的绝对位置
+    const menuLeft = buttonRect.left - 10; // 稍微左偏一点
+    const menuTop = buttonRect.bottom + 5; // 在按钮下方
+
+    // 确保菜单不会超出视窗
+    const maxLeft = window.innerWidth - 180; // 菜单宽度约160px + 20px边距
+    const maxTop = window.innerHeight - 200; // 菜单高度约180px + 20px边距
+
+    const finalLeft = Math.max(10, Math.min(menuLeft, maxLeft));
+    const finalTop = Math.max(10, Math.min(menuTop, maxTop));
+
+    // 使用fixed定位，设置计算出的绝对位置
+    menu.style.position = 'fixed';
+    menu.style.left = finalLeft + 'px';
+    menu.style.top = finalTop + 'px';
+    menu.style.bottom = 'auto';
+    menu.style.transform = 'none';
+
+    console.log('菜单定位到:', { left: finalLeft, top: finalTop });
   }
 
   // 停止翻译
@@ -552,29 +620,30 @@ class SmartWebTranslator {
       }
     }
 
-    if (progressElement) {
-      progressElement.style.display = isTranslating ? 'block' : 'none';
-
-      if (progress) {
-        const progressFill = progressElement.querySelector('.progress-fill');
-        const progressText = progressElement.querySelector('.progress-text');
-
-        if (progressFill) {
-          progressFill.style.width = `${progress.percentage}%`;
-        }
-
-        if (progressText) {
-          progressText.textContent = `翻译中... ${progress.completed}/${progress.total}`;
-        }
-      }
-    }
-
     if (stopButton) {
       stopButton.style.display = isTranslating ? 'block' : 'none';
     }
 
     if (translateButton) {
       translateButton.style.display = isTranslating ? 'none' : 'block';
+    }
+
+    if (progressElement) {
+      if (isTranslating && progress) {
+        progressElement.style.display = 'block';
+        const progressBar = progressElement.querySelector('.progress-fill');
+        const progressText = progressElement.querySelector('.progress-text');
+
+        const percentage = Math.round((progress.completed / progress.total) * 100);
+        if (progressBar) {
+          progressBar.style.width = percentage + '%';
+        }
+        if (progressText) {
+          progressText.textContent = `翻译中... ${progress.completed}/${progress.total}`;
+        }
+      } else {
+        progressElement.style.display = 'none';
+      }
     }
   }
 
@@ -916,10 +985,13 @@ class SmartWebTranslator {
       wrapper.className = 'translated-element';
       wrapper.dataset.originalText = originalText;
       wrapper.dataset.translatedText = translatedText;
-      wrapper.dataset.displayMode = 'translated'; // 'original', 'translated', 'both'
+      wrapper.dataset.displayMode = 'inline'; // 'original', 'inline', 'translated'
 
-      // 设置初始内容为翻译文本
-      wrapper.textContent = translatedText;
+      // 创建原文和翻译的结构：原文 [翻译]
+      wrapper.innerHTML = `
+        <span class="original-text">${originalText}</span>
+        <span class="translation-inline">[${translatedText}]</span>
+      `;
 
       // 替换原文本节点
       parent.replaceChild(wrapper, textNode);
@@ -929,6 +1001,9 @@ class SmartWebTranslator {
         e.stopPropagation();
         this.toggleTextNodeDisplay(wrapper);
       });
+
+      // 添加提示
+      wrapper.title = '点击切换显示模式';
 
       // 记录翻译
       this.translatedElements.set(wrapper, {
@@ -950,20 +1025,26 @@ class SmartWebTranslator {
     const currentMode = wrapper.dataset.displayMode;
 
     switch (currentMode) {
-      case 'translated':
-        wrapper.textContent = originalText;
+      case 'inline':
+        // 切换到只显示原文
+        wrapper.innerHTML = `<span class="original-text">${originalText}</span>`;
         wrapper.dataset.displayMode = 'original';
         wrapper.title = '点击查看翻译';
         break;
       case 'original':
-        wrapper.textContent = `${originalText} [${translatedText}]`;
-        wrapper.dataset.displayMode = 'both';
-        wrapper.title = '点击切换显示模式';
-        break;
-      case 'both':
-        wrapper.textContent = translatedText;
+        // 切换到只显示翻译
+        wrapper.innerHTML = `<span class="translated-text">${translatedText}</span>`;
         wrapper.dataset.displayMode = 'translated';
-        wrapper.title = '点击查看原文';
+        wrapper.title = '点击查看原文和翻译';
+        break;
+      case 'translated':
+        // 切换回内联显示（原文 [翻译]）
+        wrapper.innerHTML = `
+          <span class="original-text">${originalText}</span>
+          <span class="translation-inline">[${translatedText}]</span>
+        `;
+        wrapper.dataset.displayMode = 'inline';
+        wrapper.title = '点击切换显示模式';
         break;
     }
   }
@@ -1241,25 +1322,23 @@ class SmartWebTranslator {
     }
   }
 
-  // 智能定位菜单位置
-  positionMenu(menu) {
-    const button = document.getElementById('smart-translator-btn');
-    if (!button) return;
+  // 获取实例状态信息
+  getStatus() {
+    return {
+      isInitialized: this.isInitialized,
+      isTranslating: this.isTranslating,
+      hasButton: !!document.getElementById('smart-translator-btn'),
+      translatedCount: this.translatedElements.size,
+      version: '2.1.5-drag-menu-fixed'
+    };
+  }
 
-    const buttonRect = button.getBoundingClientRect();
-    const windowHeight = window.innerHeight;
-
-    // 预估菜单高度（5个菜单项 * 48px 左右）
-    const estimatedMenuHeight = 240;
-
-    // 如果按钮在屏幕上半部分，或者下方空间不足，显示在下方
-    if (buttonRect.top < windowHeight / 2 || buttonRect.bottom + estimatedMenuHeight > windowHeight) {
-      menu.classList.remove('menu-bottom');
-      menu.classList.add('menu-top');
-    } else {
-      menu.classList.remove('menu-top');
-      menu.classList.add('menu-bottom');
+  // 等待初始化完成
+  async waitForInitialization() {
+    if (this.initializationPromise) {
+      await this.initializationPromise;
     }
+    return this.isInitialized;
   }
 }
 
@@ -1280,8 +1359,105 @@ function isPDFPage() {
 
 // 初始化翻译器
 if (!isPDFPage()) {
-  const translator = new SmartWebTranslator();
+  console.log('=== Smart Web Translator v2.1.5-drag-menu-fixed ===');
+  console.log('加载时间:', new Date().toLocaleTimeString());
+  console.log('PDF检查通过，开始创建实例...');
 
-  // 导出到全局以便调试
-  window.smartTranslator = translator;
+  let translator = null;
+
+  try {
+    console.log('step 1: 创建SmartWebTranslator实例...');
+    translator = new SmartWebTranslator();
+    console.log('step 2: 实例创建成功，类型:', typeof translator);
+    console.log('step 3: 实例方法检查:', {
+      hasInit: typeof translator.init === 'function',
+      hasCreateButton: typeof translator.createFloatingButton === 'function',
+      hasGetStatus: typeof translator.getStatus === 'function'
+    });
+
+    console.log('step 4: 设置全局变量...');
+    window.smartTranslator = translator;
+
+    console.log('step 5: 验证全局变量设置...');
+    console.log('全局变量类型:', typeof window.smartTranslator);
+    console.log('全局变量是否为同一实例:', window.smartTranslator === translator);
+
+    console.log('step 6: 检查实例状态...');
+    if (window.smartTranslator && typeof window.smartTranslator.getStatus === 'function') {
+      console.log('实例状态:', window.smartTranslator.getStatus());
+    }
+
+    console.log('✅ SmartWebTranslator实例创建并设置成功');
+
+    // 验证实例是否正确创建
+    if (window.smartTranslator && typeof window.smartTranslator.init === 'function') {
+      console.log('✅ SmartWebTranslator实例验证通过');
+    } else {
+      console.warn('⚠️ SmartWebTranslator实例验证失败');
+    }
+
+  } catch (error) {
+    console.error('❌ 创建SmartWebTranslator实例时出错:', error);
+    console.error('错误堆栈:', error.stack);
+    console.log('错误发生时translator值:', translator);
+
+    // 尝试创建一个简化版本
+    try {
+      console.log('尝试创建简化版本...');
+
+      // 创建一个最简单的悬浮按钮
+      const button = document.createElement('div');
+      button.id = 'smart-translator-btn-fallback';
+      button.style.cssText = `
+        position: fixed;
+        top: 100px;
+        right: 20px;
+        width: 50px;
+        height: 50px;
+        background: #667eea;
+        border-radius: 50%;
+        z-index: 10000;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 20px;
+        cursor: pointer;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+      `;
+      button.innerHTML = '🌐';
+      button.title = '翻译器 (简化版)';
+
+      document.body.appendChild(button);
+      console.log('Fallback按钮创建成功');
+
+      // 创建简化的全局对象
+      window.smartTranslator = {
+        isSimplified: true,
+        version: 'fallback',
+        element: button,
+        error: error.message
+      };
+
+      console.log('简化版全局对象创建成功');
+
+    } catch (fallbackError) {
+      console.error('❌ 连简化版本都创建失败:', fallbackError);
+    }
+  }
+
+  // 最终验证
+  setTimeout(() => {
+    console.log('=== 最终验证 ===');
+    console.log('window.smartTranslator存在:', !!window.smartTranslator);
+    console.log('window.smartTranslator类型:', typeof window.smartTranslator);
+    if (window.smartTranslator) {
+      console.log('是否简化版:', !!window.smartTranslator.isSimplified);
+      if (!window.smartTranslator.isSimplified && window.smartTranslator.getStatus) {
+        console.log('最终状态:', window.smartTranslator.getStatus());
+      }
+    }
+  }, 1000);
+
+} else {
+  console.log('PDF页面检测到，跳过翻译器初始化');
 }

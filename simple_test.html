@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>简单实例测试</title>
+</head>
+<body>
+    <h1>SmartWebTranslator 实例创建测试</h1>
+
+    <div id="log"></div>
+
+    <script>
+        const log = document.getElementById('log');
+
+        function addLog(message, type = 'info') {
+            const div = document.createElement('div');
+            div.style.margin = '5px 0';
+            div.style.padding = '5px';
+            div.style.backgroundColor = type === 'error' ? '#ffebee' : type === 'success' ? '#e8f5e8' : '#f5f5f5';
+            div.textContent = `${new Date().toLocaleTimeString()} - ${message}`;
+            log.appendChild(div);
+            console.log(message);
+        }
+
+        addLog('开始测试...');
+
+        // 等待内容脚本加载
+        setTimeout(() => {
+            addLog('检查按钮...');
+            const button = document.getElementById('smart-translator-btn');
+            if (button) {
+                addLog('✅ 按钮找到', 'success');
+            } else {
+                addLog('❌ 按钮未找到', 'error');
+            }
+
+            addLog('检查全局变量...');
+            if (window.smartTranslator) {
+                addLog('✅ 全局变量存在', 'success');
+                addLog(`类型: ${typeof window.smartTranslator}`);
+                if (window.smartTranslator.getStatus) {
+                    try {
+                        addLog(`状态: ${JSON.stringify(window.smartTranslator.getStatus())}`);
+                    } catch (e) {
+                        addLog(`状态检查错误: ${e.message}`, 'error');
+                    }
+                }
+            } else {
+                addLog('❌ 全局变量不存在', 'error');
+            }
+        }, 2000);
+
+        // 延迟检查
+        setTimeout(() => {
+            addLog('=== 延迟检查 ===');
+            if (window.smartTranslator) {
+                addLog('✅ 延迟检查：全局变量存在', 'success');
+
+                if (window.smartTranslator.waitForInitialization) {
+                    addLog('等待初始化完成...');
+                    window.smartTranslator.waitForInitialization()
+                        .then(() => {
+                            addLog('🎉 初始化完成！', 'success');
+                            if (window.smartTranslator.getStatus) {
+                                addLog(`最终状态: ${JSON.stringify(window.smartTranslator.getStatus())}`);
+                            }
+                        })
+                        .catch(err => {
+                            addLog(`初始化失败: ${err.message}`, 'error');
+                        });
+                }
+            } else {
+                addLog('❌ 延迟检查：全局变量仍不存在', 'error');
+            }
+        }, 5000);
+    </script>
+</body>
+</html>

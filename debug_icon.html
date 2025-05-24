@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Icon显示调试页面</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .debug-panel {
+            background: white;
+            border: 2px solid #ff5722;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 20px 0;
+        }
+        .console-log {
+            background: #263238;
+            color: #4caf50;
+            border-radius: 4px;
+            padding: 15px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            margin: 10px 0;
+            white-space: pre-wrap;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        .error {
+            color: #f44336;
+        }
+        .warning {
+            color: #ff9800;
+        }
+        .info {
+            color: #2196f3;
+        }
+    </style>
+</head>
+<body>
+    <h1>🐛 Icon显示调试页面</h1>
+
+    <div class="debug-panel">
+        <h3>调试步骤</h3>
+        <ol>
+            <li><strong>打开开发者工具</strong> (F12)</li>
+            <li><strong>查看Console标签</strong></li>
+            <li><strong>寻找以下调试信息</strong>:</li>
+        </ol>
+
+        <div class="console-log">
+<span class="info">SmartWebTranslator initializing...</span>
+<span class="info">Settings loaded: {isEnabled: true, ...}</span>
+<span class="info">Button position loaded: {x: ..., y: ...}</span>
+<span class="info">Creating floating button...</span>
+<span class="info">Button HTML created, adding styles...</span>
+<span class="info">Button added to DOM, attaching events...</span>
+<span class="info">Events attached successfully</span>
+<span class="info">SmartWebTranslator initialized successfully</span>
+        </div>
+
+        <h4>如果出现错误，可能的原因：</h4>
+        <ul>
+            <li><span class="error">JavaScript语法错误</span> - 检查代码语法</li>
+            <li><span class="error">Chrome扩展权限问题</span> - 检查manifest.json</li>
+            <li><span class="error">DOM操作错误</span> - 检查元素选择器</li>
+            <li><span class="warning">样式冲突</span> - 检查CSS选择器</li>
+        </ul>
+    </div>
+
+    <div class="debug-panel">
+        <h3>手动检查</h3>
+        <p>如果调试信息正常，但仍然看不到icon，请检查：</p>
+        <ol>
+            <li>在开发者工具的Elements标签中搜索 <code>smart-translator-btn</code></li>
+            <li>检查该元素的样式是否正确应用</li>
+            <li>检查z-index是否足够高 (应该是10000)</li>
+            <li>检查position是否为fixed</li>
+            <li>检查left和top值是否在可视区域内</li>
+        </ol>
+    </div>
+
+    <div class="debug-panel">
+        <h3>测试内容</h3>
+        <p>This is some test content for the Chrome extension to work with.</p>
+        <p>The floating translation button should appear on the right side of the screen.</p>
+        <p>如果按钮正常显示，您应该能在页面右侧看到一个蓝紫色的圆形悬浮按钮。</p>
+    </div>
+
+    <script>
+        // 添加一个简单的JavaScript来检测扩展是否加载
+        setTimeout(() => {
+            const button = document.getElementById('smart-translator-btn');
+            if (button) {
+                console.log('✅ 扩展按钮已找到:', button);
+                console.log('按钮位置:', button.style.left, button.style.top);
+                console.log('按钮可见性:', window.getComputedStyle(button).display);
+            } else {
+                console.log('❌ 扩展按钮未找到');
+                console.log('请检查扩展是否已安装并启用');
+            }
+        }, 2000);
+    </script>
+</body>
+</html>

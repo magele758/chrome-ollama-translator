@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>翻译器错误修复测试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            background: #f0f0f0;
+        }
+        .log-container {
+            background: #1e1e1e;
+            color: #00ff00;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 20px 0;
+            font-family: 'Courier New', monospace;
+            max-height: 400px;
+            overflow-y: auto;
+            border: 2px solid #333;
+        }
+        .error { color: #ff4444; }
+        .warning { color: #ffaa00; }
+        .info { color: #00aaff; }
+        .success { color: #00ff00; }
+        .test-info {
+            background: white;
+            border: 2px solid #2196f3;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 20px 0;
+        }
+        .refresh-btn {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 10px 0;
+        }
+        .refresh-btn:hover {
+            background: #45a049;
+        }
+    </style>
+</head>
+<body>
+    <h1>🔧 翻译器错误修复测试</h1>
+
+    <div class="test-info">
+        <h3>测试目标</h3>
+        <p>这个页面用于检测翻译器的初始化过程，并显示详细的错误信息。</p>
+        <button class="refresh-btn" onclick="location.reload()">刷新页面重新测试</button>
+    </div>
+
+    <div class="test-info">
+        <h3>期望的控制台日志</h3>
+        <div class="log-container">
+<span class="info">Initializing SmartWebTranslator...</span>
+<span class="info">SmartWebTranslator initializing...</span>
+<span class="info">Settings loaded: {isEnabled: true, ...}</span>
+<span class="info">Button position loaded: {x: ..., y: ...}</span>
+<span class="info">Creating floating button...</span>
+<span class="info">Button HTML created, adding styles...</span>
+<span class="info">Button added to DOM, attaching events...</span>
+<span class="info">Events attached successfully</span>
+<span class="info">Floating button created successfully</span>
+<span class="info">Selection translation and keyboard shortcuts initialized</span>
+<span class="info">SmartWebTranslator initialized successfully</span>
+<span class="info">SmartWebTranslator instance created successfully</span>
+        </div>
+    </div>
+
+    <div class="test-info">
+        <h3>故障排除步骤</h3>
+        <ol>
+            <li><strong>打开开发者工具</strong> (F12) → Console 标签页</li>
+            <li><strong>查看错误信息</strong>: 寻找红色的错误信息</li>
+            <li><strong>检查按钮</strong>: 查看是否有悬浮按钮出现</li>
+            <li><strong>检查DOM</strong>: 在Elements标签中搜索 "smart-translator-btn"</li>
+        </ol>
+    </div>
+
+    <div class="test-info">
+        <h3>测试内容</h3>
+        <p>This is some English text for translation testing.</p>
+        <p>The floating button should appear on the right side of the screen.</p>
+        <p>机械学习算法正在改变自然语言处理的方式。</p>
+        <p>Chrome extensions provide powerful capabilities for web enhancement.</p>
+    </div>
+
+    <script>
+        // 捕获所有控制台日志
+        const originalLog = console.log;
+        const originalError = console.error;
+        const originalWarn = console.warn;
+
+        let logCount = 0;
+        const maxLogs = 50;
+
+        function addLogToPage(message, type = 'info') {
+            if (logCount >= maxLogs) return;
+
+            const logContainer = document.querySelector('.log-container');
+            const logElement = document.createElement('div');
+            logElement.className = type;
+            logElement.textContent = `${new Date().toLocaleTimeString()} - ${message}`;
+            logContainer.appendChild(logElement);
+            logContainer.scrollTop = logContainer.scrollHeight;
+            logCount++;
+        }
+
+        console.log = function(...args) {
+            originalLog.apply(console, args);
+            addLogToPage(args.join(' '), 'info');
+        };
+
+        console.error = function(...args) {
+            originalError.apply(console, args);
+            addLogToPage(args.join(' '), 'error');
+        };
+
+        console.warn = function(...args) {
+            originalWarn.apply(console, args);
+            addLogToPage(args.join(' '), 'warning');
+        };
+
+        // 检查按钮状态
+        setTimeout(() => {
+            const button = document.getElementById('smart-translator-btn');
+            const fallbackButton = document.getElementById('smart-translator-btn-fallback');
+
+            if (button) {
+                addLogToPage('✅ 主按钮已找到', 'success');
+                addLogToPage(`按钮位置: ${button.style.left}, ${button.style.top}`, 'info');
+                addLogToPage(`按钮可见性: ${window.getComputedStyle(button).display}`, 'info');
+                addLogToPage(`按钮z-index: ${window.getComputedStyle(button).zIndex}`, 'info');
+            } else if (fallbackButton) {
+                addLogToPage('⚠️ 只找到了fallback按钮', 'warning');
+            } else {
+                addLogToPage('❌ 未找到任何按钮', 'error');
+            }
+
+            // 检查全局变量
+            if (window.smartTranslator) {
+                addLogToPage('✅ window.smartTranslator 已创建', 'success');
+
+                // 检查是否是简化版本
+                if (window.smartTranslator.isSimplified) {
+                    addLogToPage('⚠️ 使用的是简化版本', 'warning');
+                } else {
+                    addLogToPage(`实例状态: ${JSON.stringify(window.smartTranslator.getStatus())}`, 'info');
+
+                    // 等待初始化完成
+                    if (window.smartTranslator.waitForInitialization) {
+                        window.smartTranslator.waitForInitialization().then(() => {
+                            addLogToPage('✅ 初始化已完成', 'success');
+                        }).catch(err => {
+                            addLogToPage(`❌ 初始化失败: ${err.message}`, 'error');
+                        });
+                    }
+                }
+            } else {
+                addLogToPage('❌ window.smartTranslator 未找到', 'error');
+            }
+
+            // 检查页面元素
+            const allTranslatorElements = document.querySelectorAll('[id*="translator"]');
+            addLogToPage(`找到 ${allTranslatorElements.length} 个相关元素`, 'info');
+            allTranslatorElements.forEach(el => {
+                addLogToPage(`元素: ${el.id || el.className} - ${el.tagName}`, 'info');
+            });
+
+        }, 3000);
+
+        // 延迟检查，确保异步初始化完成
+        setTimeout(() => {
+            addLogToPage('=== 延迟检查结果 ===', 'info');
+
+            if (window.smartTranslator && !window.smartTranslator.isSimplified) {
+                const status = window.smartTranslator.getStatus();
+                addLogToPage(`最终状态: ${JSON.stringify(status)}`, 'success');
+
+                if (status.isInitialized) {
+                    addLogToPage('🎉 翻译器已完全初始化', 'success');
+                } else {
+                    addLogToPage('⚠️ 翻译器仍在初始化中', 'warning');
+                }
+            }
+        }, 6000);
+    </script>
+</body>
+</html>

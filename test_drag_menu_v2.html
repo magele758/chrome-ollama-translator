@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>拖拽和菜单修复测试 v2</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            margin: 0;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        .test-panel {
+            background: white;
+            border: 2px solid #4CAF50;
+            border-radius: 12px;
+            padding: 25px;
+            margin: 20px 0;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+        }
+        .test-step {
+            background: #e8f5e8;
+            border-left: 4px solid #4CAF50;
+            padding: 15px;
+            margin: 15px 0;
+            border-radius: 0 8px 8px 0;
+        }
+        .important {
+            background: #fff3e0;
+            border: 2px solid #ff9800;
+            border-radius: 8px;
+            padding: 15px;
+            margin: 15px 0;
+        }
+        .status-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+        .status-success { background: #4CAF50; }
+        .status-error { background: #f44336; }
+        .status-waiting { background: #ffc107; }
+
+        .debug-console {
+            background: #1e1e1e;
+            color: #00ff00;
+            border-radius: 8px;
+            padding: 15px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            max-height: 200px;
+            overflow-y: auto;
+            margin: 15px 0;
+        }
+
+        .test-area {
+            background: #f9f9f9;
+            border: 2px dashed #ccc;
+            border-radius: 12px;
+            padding: 40px;
+            text-align: center;
+            margin: 20px 0;
+            min-height: 200px;
+        }
+
+        .version-badge {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-weight: bold;
+            display: inline-block;
+            margin: 10px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1 style="color: white; text-align: center; margin-bottom: 30px;">
+            🔧 拖拽和菜单修复测试
+            <div class="version-badge">v2.1.5-drag-menu-fixed</div>
+        </h1>
+
+        <div class="test-panel">
+            <h3>🎯 本次修复的问题</h3>
+            <div class="test-step">
+                <span class="status-indicator status-success"></span>
+                <strong>拖拽功能失效</strong> - 重写了拖拽事件绑定，使用更简单直接的方式
+            </div>
+            <div class="test-step">
+                <span class="status-indicator status-success"></span>
+                <strong>chrome API错误</strong> - 通过background script处理openOptionsPage调用
+            </div>
+            <div class="test-step">
+                <span class="status-indicator status-success"></span>
+                <strong>菜单位置跟随</strong> - 改用固定定位，计算绝对位置
+            </div>
+        </div>
+
+        <div class="test-panel">
+            <h3>🧪 拖拽功能测试</h3>
+            <div class="test-step">
+                <strong>步骤1</strong>: 找到悬浮按钮右上角的拖拽手柄 "⋮⋮"
+            </div>
+            <div class="test-step">
+                <strong>步骤2</strong>: 鼠标悬停应该看到手柄高亮，光标变为grab
+            </div>
+            <div class="test-step">
+                <strong>步骤3</strong>: 按住鼠标左键拖动，按钮应该跟随移动
+            </div>
+            <div class="test-step">
+                <strong>步骤4</strong>: 释放鼠标，位置应该被保存
+            </div>
+
+            <div class="test-area">
+                <h4>拖拽测试区域</h4>
+                <p>将悬浮按钮拖拽到这个区域试试!</p>
+                <p>测试拖拽到页面的不同角落</p>
+            </div>
+        </div>
+
+        <div class="test-panel">
+            <h3>📋 菜单位置测试</h3>
+            <div class="test-step">
+                <strong>步骤1</strong>: 点击悬浮按钮的主图标（🌐）
+            </div>
+            <div class="test-step">
+                <strong>预期</strong>: 菜单应该出现在按钮下方偏左的位置，不再跟随按钮移动
+            </div>
+            <div class="test-step">
+                <strong>测试</strong>: 将按钮拖到不同位置，每次点击菜单位置都应该合理
+            </div>
+        </div>
+
+        <div class="important">
+            <h4>🔍 调试信息监控</h4>
+            <p>打开开发者工具(F12) → Console，观察以下信息：</p>
+            <div class="debug-console" id="console-output">
+                > 等待控制台信息...
+            </div>
+            <p><strong>期望看到的信息:</strong></p>
+            <ul>
+                <li>"=== Smart Web Translator v2.1.5-drag-menu-fixed ==="</li>
+                <li>"拖拽事件绑定到手柄: [object HTMLDivElement]"</li>
+                <li>鼠标悬停: "🔍 鼠标进入拖拽手柄"</li>
+                <li>开始拖拽: "🖱️ 拖拽开始"</li>
+                <li>结束拖拽: "🖱️ 拖拽结束"</li>
+            </ul>
+        </div>
+
+        <div class="test-panel">
+            <h3>✅ 功能验证清单</h3>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                <div>
+                    <h4>基础功能</h4>
+                    <label><input type="checkbox" id="check-1"> 按钮正常显示</label><br>
+                    <label><input type="checkbox" id="check-2"> 拖拽手柄可见</label><br>
+                    <label><input type="checkbox" id="check-3"> 拖拽手柄hover效果</label><br>
+                    <label><input type="checkbox" id="check-4"> 拖拽功能正常</label><br>
+                </div>
+                <div>
+                    <h4>高级功能</h4>
+                    <label><input type="checkbox" id="check-5"> 菜单位置正确</label><br>
+                    <label><input type="checkbox" id="check-6"> 位置保存功能</label><br>
+                    <label><input type="checkbox" id="check-7"> 设置页面可打开</label><br>
+                    <label><input type="checkbox" id="check-8"> 翻译功能正常</label><br>
+                </div>
+            </div>
+        </div>
+
+        <div style="height: 300px; display: flex; align-items: center; justify-content: center; color: white; font-size: 18px;">
+            <div style="text-align: center;">
+                <p>📍 页面底部区域</p>
+                <p>Some English text for translation testing here.</p>
+                <p>这里有一些中文文本可以用来测试翻译功能。</p>
+                <p>拖拽按钮到这里测试边界检测</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 控制台输出捕获
+        const originalLog = console.log;
+        const outputDiv = document.getElementById('console-output');
+
+        console.log = function(...args) {
+            originalLog.apply(console, args);
+            if (outputDiv) {
+                const message = args.join(' ');
+                outputDiv.innerHTML += `> ${message}\n`;
+                outputDiv.scrollTop = outputDiv.scrollHeight;
+            }
+        };
+
+        // 扩展检测
+        setTimeout(() => {
+            const button = document.getElementById('smart-translator-btn');
+            const dragHandle = button?.querySelector('.drag-handle');
+
+            if (button) {
+                console.log('✅ 悬浮按钮已找到');
+                document.getElementById('check-1').checked = true;
+
+                if (dragHandle) {
+                    console.log('✅ 拖拽手柄已找到');
+                    document.getElementById('check-2').checked = true;
+
+                    // 测试hover效果
+                    dragHandle.addEventListener('mouseenter', () => {
+                        document.getElementById('check-3').checked = true;
+                    });
+
+                    // 测试拖拽功能
+                    dragHandle.addEventListener('mousedown', () => {
+                        setTimeout(() => {
+                            document.getElementById('check-4').checked = true;
+                        }, 500);
+                    });
+                } else {
+                    console.log('❌ 拖拽手柄未找到');
+                }
+
+                // 测试菜单
+                const icon = button.querySelector('.translator-icon');
+                if (icon) {
+                    icon.addEventListener('click', () => {
+                        setTimeout(() => {
+                            const menu = document.getElementById('translator-menu');
+                            if (menu && menu.style.display !== 'none') {
+                                document.getElementById('check-5').checked = true;
+                                console.log('✅ 菜单显示正常');
+                            }
+                        }, 100);
+                    });
+                }
+            } else {
+                console.log('❌ 悬浮按钮未找到');
+                outputDiv.innerHTML += '❌ 请确保Chrome扩展已重载并刷新页面\n';
+            }
+        }, 2000);
+
+        // 版本检查
+        setTimeout(() => {
+            if (window.smartTranslator) {
+                const status = window.smartTranslator.getStatus();
+                console.log('📊 翻译器状态:', status);
+                if (status.version === 'v2.1.5-drag-menu-fixed') {
+                    console.log('✅ 版本验证通过');
+                } else {
+                    console.log('⚠️ 版本不匹配，当前:', status.version);
+                }
+            }
+        }, 3000);
+    </script>
+</body>
+</html>

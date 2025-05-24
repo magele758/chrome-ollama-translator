@@ -252,40 +252,35 @@ class TranslationService {
 
 const translationService = new TranslationService();
 
-// 监听来自content script的消息
+// 处理来自内容脚本的消息
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
-  if (request.action === 'translate') {
-    translationService.getSettings().then(settings => {
-      if (!settings.isEnabled) {
-        sendResponse({ error: 'Translation is disabled' });
-        return;
-      }
-
-      // 如果是测试模式，使用测试设置
-      const useSettings = request.testMode ? request.testSettings : settings;
-
-      translationService.translateText(request.text, useSettings)
-        .then(translatedText => {
-          sendResponse({ translatedText });
-        })
-        .catch(error => {
-          sendResponse({ error: error.message });
-        });
-    });
-    return true; // 异步响应
-  }
+  console.log('Background received message:', request.action);
 
   if (request.action === 'getSettings') {
+    translationService.getSettings().then(sendResponse);
+    return true; // 保持消息通道开放
+  } else if (request.action === 'saveSettings') {
+    translationService.saveSettings(request.settings).then(sendResponse);
+    return true;
+  } else if (request.action === 'translate') {
     translationService.getSettings().then(settings => {
-      sendResponse(settings);
+      return translationService.translateText(request.text, settings);
+    }).then(result => {
+      sendResponse({ translatedText: result });
+    }).catch(error => {
+      console.error('Translation error:', error);
+      sendResponse({ error: error.message || 'Translation failed' });
     });
     return true;
-  }
-
-  if (request.action === 'saveSettings') {
-    translationService.saveSettings(request.settings).then(() => {
+  } else if (request.action === 'openOptionsPage') {
+    // 处理打开设置页面的请求
+    try {
+      chrome.runtime.openOptionsPage();
       sendResponse({ success: true });
-    });
+    } catch (error) {
+      console.error('Failed to open options page:', error);
+      sendResponse({ error: error.message });
+    }
     return true;
   }
 });

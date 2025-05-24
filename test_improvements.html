@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chrome翻译插件功能测试页面</title>
+    <style>
+        body {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            line-height: 1.6;
+        }
+        .test-section {
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 20px 0;
+            background: #f9f9f9;
+        }
+        .test-title {
+            color: #667eea;
+            font-size: 20px;
+            font-weight: bold;
+            margin-bottom: 15px;
+        }
+        .test-content {
+            background: white;
+            padding: 15px;
+            border-radius: 6px;
+            border-left: 4px solid #667eea;
+        }
+        .highlight {
+            background: linear-gradient(90deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%);
+            padding: 2px 4px;
+            border-radius: 3px;
+        }
+        .instruction {
+            background: #e3f2fd;
+            border: 1px solid #bbdefb;
+            border-radius: 6px;
+            padding: 15px;
+            margin: 15px 0;
+            color: #1976d2;
+        }
+        .feature-test {
+            background: #f3e5f5;
+            border: 1px solid #e1bee7;
+            border-radius: 6px;
+            padding: 15px;
+            margin: 15px 0;
+        }
+    </style>
+</head>
+<body>
+    <h1>🌐 Chrome翻译插件功能测试</h1>
+
+    <div class="instruction">
+        <h3>📋 测试说明</h3>
+        <p>这个页面用于测试Chrome翻译插件的三个重要改进功能：</p>
+        <ol>
+            <li><strong>悬浮icon菜单显示</strong> - 确保右侧悬浮按钮可以正常显示菜单</li>
+            <li><strong>翻译任务中止</strong> - 测试翻译过程中的停止功能</li>
+            <li><strong>内联翻译显示</strong> - 验证翻译内容以[翻译]形式内联显示</li>
+        </ol>
+    </div>
+
+    <div class="test-section">
+        <div class="test-title">功能1：悬浮菜单测试</div>
+        <div class="feature-test">
+            <h4>🎯 测试步骤</h4>
+            <p>1. 确认页面右侧出现蓝紫色渐变的圆形悬浮按钮</p>
+            <p>2. 点击悬浮按钮，应该弹出包含以下选项的菜单：</p>
+            <ul>
+                <li>📄 翻译页面</li>
+                <li>⏹️ 停止翻译 (仅在翻译时显示)</li>
+                <li>👁️ 切换显示</li>
+                <li>🧹 清除翻译</li>
+                <li>⚙️ 设置</li>
+            </ul>
+            <p>3. 菜单应该根据按钮位置智能选择在上方或下方显示</p>
+        </div>
+        <div class="test-content">
+            <p>这是用于测试悬浮菜单功能的<span class="highlight">示例文本</span>。</p>
+            <p>The floating menu should appear when you click the translation button.</p>
+        </div>
+    </div>
+
+    <div class="test-section">
+        <div class="test-title">功能2：翻译中止测试</div>
+        <div class="feature-test">
+            <h4>🎯 测试步骤</h4>
+            <p>1. 点击"翻译页面"开始翻译</p>
+            <p>2. 在翻译过程中，观察以下变化：</p>
+            <ul>
+                <li>悬浮按钮应显示脉动动画效果</li>
+                <li>菜单中"翻译页面"隐藏，"停止翻译"显示</li>
+                <li>显示翻译进度条</li>
+            </ul>
+            <p>3. 点击"停止翻译"按钮</p>
+            <p>4. 验证翻译过程立即停止，UI状态恢复正常</p>
+        </div>
+        <div class="test-content">
+            <p>This is a test paragraph for translation interruption feature. We need enough text to ensure the translation process takes some time so we can test the abort functionality.</p>
+            <p>Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris.</p>
+            <p>Nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur.</p>
+        </div>
+    </div>
+
+    <div class="test-section">
+        <div class="test-title">功能3：内联翻译显示测试</div>
+        <div class="feature-test">
+            <h4>🎯 测试步骤</h4>
+            <p>1. 完成翻译后，验证显示格式为：<strong>原文 [翻译内容]</strong></p>
+            <p>2. 点击翻译后的文本，应该在三种模式间切换：</p>
+            <ul>
+                <li><strong>内联模式</strong>：原文 [翻译]</li>
+                <li><strong>原文模式</strong>：只显示原文</li>
+                <li><strong>翻译模式</strong>：只显示翻译</li>
+            </ul>
+            <p>3. 翻译内容应该以蓝色文字显示，鼠标悬停有背景高亮效果</p>
+        </div>
+        <div class="test-content">
+            <p>Welcome to our innovative translation testing platform.</p>
+            <p>This content will be translated and displayed in an inline format.</p>
+            <p>The translation should appear as: <code>Original Text [Translation]</code></p>
+            <p>Machine learning algorithms are revolutionizing natural language processing.</p>
+        </div>
+    </div>
+
+    <div class="test-section">
+        <div class="test-title">选择翻译测试</div>
+        <div class="feature-test">
+            <h4>🎯 测试步骤</h4>
+            <p>1. 选中下面的任意英文文本</p>
+            <p>2. 应该自动弹出翻译弹窗</p>
+            <p>3. 弹窗应显示原文和翻译结果</p>
+        </div>
+        <div class="test-content">
+            <p><span class="highlight">Select this text</span> to test the selection translation feature.</p>
+            <p>Artificial intelligence is transforming various industries worldwide.</p>
+            <p>Chrome extensions provide powerful capabilities for enhancing web browsing.</p>
+        </div>
+    </div>
+
+    <div class="instruction">
+        <h3>🔧 故障排除</h3>
+        <p><strong>如果悬浮按钮不显示：</strong></p>
+        <ul>
+            <li>检查浏览器控制台是否有JavaScript错误</li>
+            <li>确认插件已正确安装并启用</li>
+            <li>刷新页面重试</li>
+        </ul>
+
+        <p><strong>如果翻译不工作：</strong></p>
+        <ul>
+            <li>检查插件设置中的API配置</li>
+            <li>确认Ollama服务正在运行（如使用本地模型）</li>
+            <li>查看浏览器控制台的网络请求错误</li>
+        </ul>
+    </div>
+
+    <div style="height: 100px; text-align: center; color: #999; padding-top: 40px;">
+        <p>页面底部 - 用于测试悬浮按钮在不同位置的菜单显示效果</p>
+    </div>
+</body>
+</html>

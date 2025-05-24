@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>菜单显示测试页面</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            line-height: 1.6;
+        }
+        .test-info {
+            background: #e3f2fd;
+            border: 2px solid #2196F3;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 20px 0;
+        }
+        .test-step {
+            background: #f9f9f9;
+            border-left: 4px solid #4CAF50;
+            padding: 15px;
+            margin: 10px 0;
+        }
+        .console-note {
+            background: #fff3e0;
+            border: 1px solid #ff9800;
+            border-radius: 4px;
+            padding: 10px;
+            margin: 10px 0;
+            font-family: monospace;
+        }
+    </style>
+</head>
+<body>
+    <h1>🔧 菜单显示修复测试</h1>
+
+    <div class="test-info">
+        <h3>测试目标</h3>
+        <p>验证悬浮按钮的菜单显示功能是否正常，特别是：</p>
+        <ul>
+            <li>点击主图标能够正常显示/隐藏菜单</li>
+            <li>菜单显示在图标的左下角位置</li>
+            <li>拖拽功能只在拖拽手柄上生效，不影响点击</li>
+        </ul>
+    </div>
+
+    <div class="test-step">
+        <h4>步骤 1: 检查悬浮按钮</h4>
+        <p>✅ 确认页面右侧出现蓝紫色渐变的圆形悬浮按钮</p>
+        <p>✅ 按钮右上角应该有小的"⋮⋮"拖拽手柄</p>
+    </div>
+
+    <div class="test-step">
+        <h4>步骤 2: 测试点击功能</h4>
+        <p>✅ 点击主图标（🌐），应该在左下角弹出菜单</p>
+        <p>✅ 再次点击主图标，菜单应该隐藏</p>
+        <p>✅ 点击页面其他地方，菜单也应该隐藏</p>
+    </div>
+
+    <div class="test-step">
+        <h4>步骤 3: 测试拖拽功能</h4>
+        <p>✅ 只有拖拽右上角的"⋮⋮"手柄才能移动按钮</p>
+        <p>✅ 拖拽主图标不应该移动按钮，而应该显示菜单</p>
+    </div>
+
+    <div class="console-note">
+        <strong>调试信息:</strong><br>
+        打开浏览器开发者工具(F12) → Console标签页，查看以下日志：<br>
+        • "Icon clicked, menu display: none/block"<br>
+        • "Menu shown" 或 "Menu hidden"<br>
+        • "Menu positioned to left-bottom"<br>
+        • "Drag handle mousedown"（仅拖拽手柄时）<br>
+        • "Dragging started"（开始拖拽时）
+    </div>
+
+    <div class="test-step">
+        <h4>步骤 4: 验证菜单内容</h4>
+        <p>菜单应该包含以下选项：</p>
+        <ul>
+            <li>📄 翻译页面</li>
+            <li>⏹️ 停止翻译（翻译时显示）</li>
+            <li>👁️ 切换显示</li>
+            <li>🧹 清除翻译</li>
+            <li>⚙️ 设置</li>
+        </ul>
+    </div>
+
+    <p>This page contains some English text that can be used for translation testing. The floating button should work properly with the new event handling system.</p>
+
+    <p>Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.</p>
+
+    <div style="height: 200px; text-align: center; padding-top: 80px; color: #999;">
+        <p>页面底部区域 - 用于测试不同位置的菜单显示效果</p>
+    </div>
+</body>
+</html>
