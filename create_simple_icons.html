@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Generate Chrome Extension Icons</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        canvas { border: 1px solid #ccc; margin: 10px; }
+        .icon-container { display: inline-block; margin: 10px; text-align: center; }
+        button { padding: 10px 20px; margin: 5px; background: #4CAF50; color: white; border: none; border-radius: 4px; cursor: pointer; }
+        button:hover { background: #45a049; }
+    </style>
+</head>
+<body>
+    <h1>Chrome Extension Icon Generator</h1>
+    <p>Click the buttons below to generate and download icons:</p>
+
+    <div id="icons-container"></div>
+
+    <script>
+        function createIcon(size) {
+            const canvas = document.createElement('canvas');
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+
+            // 计算尺寸
+            const center = size / 2;
+            const radius = size * 0.47;
+
+            // 绘制背景圆形
+            const gradient = ctx.createLinearGradient(0, 0, size, size);
+            gradient.addColorStop(0, '#4CAF50');
+            gradient.addColorStop(1, '#45a049');
+
+            ctx.fillStyle = gradient;
+            ctx.beginPath();
+            ctx.arc(center, center, radius, 0, 2 * Math.PI);
+            ctx.fill();
+
+            // 绘制边框
+            ctx.strokeStyle = '#2E7D32';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // 绘制地球轮廓
+            const earthRadius = radius * 0.75;
+            ctx.strokeStyle = 'white';
+            ctx.lineWidth = Math.max(1, size / 64);
+            ctx.beginPath();
+            ctx.arc(center, center, earthRadius, 0, 2 * Math.PI);
+            ctx.stroke();
+
+            // 绘制经纬线
+            ctx.lineWidth = Math.max(1, size / 85);
+
+            // 垂直椭圆
+            ctx.beginPath();
+            ctx.ellipse(center, center, earthRadius / 2, earthRadius, 0, 0, 2 * Math.PI);
+            ctx.stroke();
+
+            // 水平椭圆
+            ctx.beginPath();
+            ctx.ellipse(center, center, earthRadius, earthRadius / 2, 0, 0, 2 * Math.PI);
+            ctx.stroke();
+
+            // 绘制中心点
+            const centerDotRadius = Math.max(2, size / 43);
+            ctx.fillStyle = 'white';
+            ctx.beginPath();
+            ctx.arc(center, center, centerDotRadius, 0, 2 * Math.PI);
+            ctx.fill();
+
+            // 绘制AI文字
+            if (size >= 32) {
+                const fontSize = Math.max(8, size / 8);
+                ctx.font = `bold ${fontSize}px Arial`;
+                ctx.fillStyle = 'white';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+
+                const textY = center + radius - fontSize / 2 - size / 16;
+                ctx.fillText('AI', center, textY);
+            }
+
+            return canvas;
+        }
+
+        function downloadIcon(canvas, filename) {
+            const link = document.createElement('a');
+            link.download = filename;
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+        }
+
+        function generateIcons() {
+            const sizes = [16, 32, 48, 128];
+            const container = document.getElementById('icons-container');
+            container.innerHTML = '';
+
+            sizes.forEach(size => {
+                const iconContainer = document.createElement('div');
+                iconContainer.className = 'icon-container';
+
+                const canvas = createIcon(size);
+                const button = document.createElement('button');
+                button.textContent = `Download ${size}x${size}`;
+                button.onclick = () => downloadIcon(canvas, `icon${size}.png`);
+
+                const label = document.createElement('div');
+                label.textContent = `${size}x${size}`;
+
+                iconContainer.appendChild(canvas);
+                iconContainer.appendChild(document.createElement('br'));
+                iconContainer.appendChild(label);
+                iconContainer.appendChild(document.createElement('br'));
+                iconContainer.appendChild(button);
+
+                container.appendChild(iconContainer);
+            });
+        }
+
+        // 页面加载时生成图标
+        window.onload = generateIcons;
+    </script>
+</body>
+</html>
