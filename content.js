@@ -47,9 +47,13 @@ class SmartWebTranslator {
     const saved = localStorage.getItem('smart-translator-position');
     if (saved) {
       const position = JSON.parse(saved);
-      // 确保位置在可视区域内
-      this.buttonPosition.x = Math.max(0, Math.min(position.x, window.innerWidth - 50));
-      this.buttonPosition.y = Math.max(0, Math.min(position.y, window.innerHeight - 50));
+      // 确保位置在可视区域内，留出足够的菜单显示空间
+      this.buttonPosition.x = Math.max(10, Math.min(position.x, window.innerWidth - 60));
+      this.buttonPosition.y = Math.max(60, Math.min(position.y, window.innerHeight - 60));
+    } else {
+      // 默认位置：右下角，但留出菜单空间
+      this.buttonPosition.x = window.innerWidth - 70;
+      this.buttonPosition.y = window.innerHeight - 200; // 留出菜单显示空间
     }
   }
 
@@ -70,7 +74,7 @@ class SmartWebTranslator {
         <span class="icon-text">🌐</span>
         <div class="drag-handle" title="拖拽移动">⋮⋮</div>
       </div>
-      <div class="translator-menu" style="display: none;">
+      <div class="translator-menu menu-bottom" style="display: none;">
         <div class="menu-item" id="translate-page">
           <span class="menu-icon">📄</span>
           <span>翻译页面</span>
@@ -166,16 +170,27 @@ class SmartWebTranslator {
 
       .translator-menu {
         position: absolute;
-        bottom: 60px;
-        right: 0;
         background: white;
         border-radius: 12px;
-        box-shadow: 0 8px 32px rgba(0,0,0,0.12);
+        box-shadow: 0 8px 32px rgba(0,0,0,0.25);
         padding: 8px;
-        min-width: 150px;
-        border: 1px solid #e0e0e0;
+        min-width: 160px;
+        border: 2px solid #667eea;
         transform-origin: bottom right;
-        animation: menuSlideIn 0.2s ease-out;
+        z-index: 10001;
+        opacity: 1;
+      }
+
+      .translator-menu.menu-bottom {
+        bottom: 60px;
+        right: 0;
+        transform-origin: bottom right;
+      }
+
+      .translator-menu.menu-top {
+        top: 60px;
+        right: 0;
+        transform-origin: top right;
       }
 
       @keyframes menuSlideIn {
@@ -348,12 +363,7 @@ class SmartWebTranslator {
     const icon = button.querySelector('.translator-icon');
     const menu = button.querySelector('.translator-menu');
 
-    // 点击图标显示/隐藏菜单（但不与拖拽冲突）
-    icon.addEventListener('click', (e) => {
-      if (!this.isDragging) {
-        menu.style.display = menu.style.display === 'none' ? 'block' : 'none';
-      }
-    });
+    // 注意：点击事件由拖拽处理逻辑统一管理，这里不再单独处理
 
     button.querySelector('#translate-page').addEventListener('click', () => {
       this.translatePage();
@@ -392,6 +402,10 @@ class SmartWebTranslator {
   attachDragEvents(button) {
     const icon = button.querySelector('.translator-icon');
     const dragHandle = button.querySelector('.drag-handle');
+    const menu = button.querySelector('.translator-menu');
+
+    let startPosition = { x: 0, y: 0 };
+    let startTime = 0;
 
     // 在拖拽手柄和图标上都可以开始拖拽
     [dragHandle, icon].forEach(element => {
@@ -399,9 +413,15 @@ class SmartWebTranslator {
         // 防止文本选择
         e.preventDefault();
 
-        this.isDragging = true;
+        // 记录起始信息
+        startPosition = { x: e.clientX, y: e.clientY };
+        startTime = Date.now();
+
+        // 先关闭菜单
+        menu.style.display = 'none';
+
+        this.isDragging = false; // 初始状态不是拖拽
         document.body.classList.add('dragging-translator');
-        icon.classList.add('dragging');
 
         // 计算鼠标相对于按钮的偏移
         const rect = button.getBoundingClientRect();
@@ -415,9 +435,27 @@ class SmartWebTranslator {
         document.addEventListener('mouseup', this.handleMouseUp);
       });
     });
+
+    // 存储起始位置和菜单引用，供其他方法使用
+    this.startPosition = startPosition;
+    this.startTime = startTime;
   }
 
   handleMouseMove = (e) => {
+    // 如果鼠标移动超过阈值，才认为是拖拽
+    const distance = Math.sqrt(
+      Math.pow(e.clientX - this.startPosition.x, 2) +
+      Math.pow(e.clientY - this.startPosition.y, 2)
+    );
+
+    if (distance > 5 && !this.isDragging) {
+      this.isDragging = true;
+      const icon = document.querySelector('.translator-icon');
+      if (icon) {
+        icon.classList.add('dragging');
+      }
+    }
+
     if (!this.isDragging) return;
 
     e.preventDefault();
@@ -427,8 +465,8 @@ class SmartWebTranslator {
     let newY = e.clientY - this.dragOffset.y;
 
     // 限制在视窗范围内
-    newX = Math.max(0, Math.min(newX, window.innerWidth - 50));
-    newY = Math.max(0, Math.min(newY, window.innerHeight - 50));
+    newX = Math.max(10, Math.min(newX, window.innerWidth - 60));
+    newY = Math.max(60, Math.min(newY, window.innerHeight - 60));
 
     // 更新位置
     this.buttonPosition = { x: newX, y: newY };
@@ -440,9 +478,6 @@ class SmartWebTranslator {
   }
 
   handleMouseUp = (e) => {
-    if (!this.isDragging) return;
-
-    this.isDragging = false;
     document.body.classList.remove('dragging-translator');
 
     const icon = document.querySelector('.translator-icon');
@@ -450,26 +485,41 @@ class SmartWebTranslator {
       icon.classList.remove('dragging');
     }
 
-    // 保存位置
-    this.saveButtonPosition();
-
     // 移除全局事件监听器
     document.removeEventListener('mousemove', this.handleMouseMove);
     document.removeEventListener('mouseup', this.handleMouseUp);
 
-    // 如果拖拽距离很小，则认为是点击而不是拖拽
+    // 如果是拖拽，保存位置
+    if (this.isDragging) {
+      this.saveButtonPosition();
+      this.isDragging = false;
+      return;
+    }
+
+    // 如果不是拖拽（鼠标移动距离小），则认为是点击
     const dragDistance = Math.sqrt(
-      Math.pow(e.clientX - (this.buttonPosition.x + this.dragOffset.x), 2) +
-      Math.pow(e.clientY - (this.buttonPosition.y + this.dragOffset.y), 2)
+      Math.pow(e.clientX - this.startPosition.x, 2) +
+      Math.pow(e.clientY - this.startPosition.y, 2)
     );
 
-    if (dragDistance < 5) {
-      // 触发点击事件
+    const timeDiff = Date.now() - this.startTime;
+
+    // 判断为点击：移动距离小于5px且时间短于300ms
+    if (dragDistance < 5 && timeDiff < 300) {
       const menu = document.querySelector('.translator-menu');
       if (menu) {
-        menu.style.display = menu.style.display === 'none' ? 'block' : 'none';
+        const isVisible = menu.style.display === 'block';
+
+        if (!isVisible) {
+          // 计算菜单应该显示在上方还是下方
+          this.positionMenu(menu);
+        }
+
+        menu.style.display = isVisible ? 'none' : 'block';
       }
     }
+
+    this.isDragging = false;
   }
 
   // 停止翻译
@@ -1188,6 +1238,27 @@ class SmartWebTranslator {
       this.stopTranslation();
     } else {
       this.translatePage();
+    }
+  }
+
+  // 智能定位菜单位置
+  positionMenu(menu) {
+    const button = document.getElementById('smart-translator-btn');
+    if (!button) return;
+
+    const buttonRect = button.getBoundingClientRect();
+    const windowHeight = window.innerHeight;
+
+    // 预估菜单高度（5个菜单项 * 48px 左右）
+    const estimatedMenuHeight = 240;
+
+    // 如果按钮在屏幕上半部分，或者下方空间不足，显示在下方
+    if (buttonRect.top < windowHeight / 2 || buttonRect.bottom + estimatedMenuHeight > windowHeight) {
+      menu.classList.remove('menu-bottom');
+      menu.classList.add('menu-top');
+    } else {
+      menu.classList.remove('menu-top');
+      menu.classList.add('menu-bottom');
     }
   }
 }
