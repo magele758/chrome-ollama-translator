@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>拖拽调试专用页面</title>
+    <style>
+        body {
+            font-family: monospace;
+            padding: 20px;
+            background: #f0f8ff;
+            margin: 0;
+        }
+        .debug-header {
+            background: #333;
+            color: #0f0;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            font-family: 'Courier New', monospace;
+        }
+        .debug-panel {
+            background: white;
+            border: 2px solid #007acc;
+            border-radius: 8px;
+            padding: 15px;
+            margin: 10px 0;
+        }
+        .log-output {
+            background: #000;
+            color: #0f0;
+            border-radius: 5px;
+            padding: 10px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            max-height: 300px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            border: 1px solid #333;
+        }
+        .test-button {
+            background: #007acc;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        .test-button:hover {
+            background: #005999;
+        }
+        .status {
+            padding: 5px 10px;
+            border-radius: 3px;
+            margin: 5px 0;
+            font-weight: bold;
+        }
+        .status.success { background: #d4edda; color: #155724; }
+        .status.error { background: #f8d7da; color: #721c24; }
+        .status.info { background: #d1ecf1; color: #0c5460; }
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+        .target-area {
+            border: 3px dashed #007acc;
+            border-radius: 10px;
+            padding: 30px;
+            text-align: center;
+            background: #f8f9fa;
+            min-height: 150px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="debug-header">
+        <h1>🐛 拖拽功能调试中心</h1>
+        <p>实时监控拖拽功能的每一个步骤</p>
+    </div>
+
+    <div class="grid">
+        <div>
+            <div class="debug-panel">
+                <h3>🎯 按钮检测状态</h3>
+                <div id="button-status">等待检测...</div>
+                <button class="test-button" onclick="detectButton()">重新检测按钮</button>
+                <button class="test-button" onclick="testDragHandle()">测试拖拽手柄</button>
+            </div>
+
+            <div class="debug-panel">
+                <h3>🔍 拖拽手柄分析</h3>
+                <div id="handle-analysis">等待分析...</div>
+                <button class="test-button" onclick="analyzeDragHandle()">分析拖拽手柄</button>
+                <button class="test-button" onclick="forceClickHandle()">强制点击手柄</button>
+            </div>
+
+            <div class="debug-panel">
+                <h3>🧪 手动测试</h3>
+                <div class="target-area" id="drag-target">
+                    拖拽目标区域<br>
+                    将悬浮按钮拖到这里
+                </div>
+            </div>
+        </div>
+
+        <div>
+            <div class="debug-panel">
+                <h3>📊 实时日志</h3>
+                <div class="log-output" id="debug-log"></div>
+                <button class="test-button" onclick="clearLog()">清空日志</button>
+                <button class="test-button" onclick="exportLog()">导出日志</button>
+            </div>
+
+            <div class="debug-panel">
+                <h3>⚙️ 调试工具</h3>
+                <button class="test-button" onclick="highlightDragHandle()">高亮拖拽手柄</button>
+                <button class="test-button" onclick="testEventBinding()">测试事件绑定</button>
+                <button class="test-button" onclick="simulateDrag()">模拟拖拽</button>
+                <button class="test-button" onclick="checkStyles()">检查样式</button>
+            </div>
+        </div>
+    </div>
+
+    <div style="height: 200px; text-align: center; padding-top: 80px; color: #666;">
+        <p>页面底部区域 - 用于测试拖拽到边界</p>
+        <p>English text: This is for translation testing.</p>
+        <p>中文文本：这是用来测试翻译功能的。</p>
+    </div>
+
+    <script>
+        let logCount = 0;
+        let originalConsole = {
+            log: console.log,
+            error: console.error,
+            warn: console.warn
+        };
+
+        // 拦截console输出
+        function setupConsoleIntercept() {
+            console.log = function(...args) {
+                originalConsole.log.apply(console, args);
+                addLog('LOG', args.join(' '));
+            };
+
+            console.error = function(...args) {
+                originalConsole.error.apply(console, args);
+                addLog('ERROR', args.join(' '));
+            };
+
+            console.warn = function(...args) {
+                originalConsole.warn.apply(console, args);
+                addLog('WARN', args.join(' '));
+            };
+        }
+
+        function addLog(type, message) {
+            const logDiv = document.getElementById('debug-log');
+            const timestamp = new Date().toLocaleTimeString();
+            const logEntry = `[${timestamp}] ${type}: ${message}\n`;
+            logDiv.textContent += logEntry;
+            logDiv.scrollTop = logDiv.scrollHeight;
+            logCount++;
+        }
+
+        function clearLog() {
+            document.getElementById('debug-log').textContent = '';
+            logCount = 0;
+        }
+
+        function exportLog() {
+            const logContent = document.getElementById('debug-log').textContent;
+            const blob = new Blob([logContent], { type: 'text/plain' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `drag-debug-${Date.now()}.log`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function detectButton() {
+            const button = document.getElementById('smart-translator-btn');
+            const statusDiv = document.getElementById('button-status');
+
+            if (button) {
+                statusDiv.innerHTML = `
+                    <div class="status success">✅ 悬浮按钮已找到</div>
+                    <div>ID: ${button.id}</div>
+                    <div>位置: ${button.style.left}, ${button.style.top}</div>
+                    <div>显示: ${button.style.display}</div>
+                `;
+                addLog('INFO', '悬浮按钮检测成功');
+            } else {
+                statusDiv.innerHTML = `<div class="status error">❌ 悬浮按钮未找到</div>`;
+                addLog('ERROR', '悬浮按钮未找到');
+            }
+        }
+
+        function analyzeDragHandle() {
+            const button = document.getElementById('smart-translator-btn');
+            const handle = button?.querySelector('.drag-handle');
+            const analysisDiv = document.getElementById('handle-analysis');
+
+            if (handle) {
+                const rect = handle.getBoundingClientRect();
+                const styles = window.getComputedStyle(handle);
+
+                analysisDiv.innerHTML = `
+                    <div class="status success">✅ 拖拽手柄已找到</div>
+                    <div><strong>位置:</strong> ${rect.left.toFixed(1)}, ${rect.top.toFixed(1)}</div>
+                    <div><strong>尺寸:</strong> ${rect.width.toFixed(1)} x ${rect.height.toFixed(1)}</div>
+                    <div><strong>pointer-events:</strong> ${styles.pointerEvents}</div>
+                    <div><strong>z-index:</strong> ${styles.zIndex}</div>
+                    <div><strong>cursor:</strong> ${styles.cursor}</div>
+                    <div><strong>display:</strong> ${styles.display}</div>
+                    <div><strong>position:</strong> ${styles.position}</div>
+                `;
+                addLog('INFO', `拖拽手柄分析: 位置(${rect.left.toFixed(1)}, ${rect.top.toFixed(1)}), 尺寸(${rect.width.toFixed(1)}x${rect.height.toFixed(1)})`);
+            } else {
+                analysisDiv.innerHTML = `<div class="status error">❌ 拖拽手柄未找到</div>`;
+                addLog('ERROR', '拖拽手柄未找到');
+            }
+        }
+
+        function testDragHandle() {
+            const button = document.getElementById('smart-translator-btn');
+            const handle = button?.querySelector('.drag-handle');
+
+            if (handle) {
+                addLog('INFO', '开始测试拖拽手柄响应');
+
+                // 测试mouseenter
+                handle.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }));
+
+                setTimeout(() => {
+                    // 测试click
+                    handle.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+                }, 500);
+
+                setTimeout(() => {
+                    // 测试mouseleave
+                    handle.dispatchEvent(new MouseEvent('mouseleave', { bubbles: true }));
+                }, 1000);
+
+            } else {
+                addLog('ERROR', '无法测试：拖拽手柄未找到');
+            }
+        }
+
+        function forceClickHandle() {
+            const button = document.getElementById('smart-translator-btn');
+            const handle = button?.querySelector('.drag-handle');
+
+            if (handle) {
+                addLog('INFO', '强制点击拖拽手柄');
+                const rect = handle.getBoundingClientRect();
+                const centerX = rect.left + rect.width / 2;
+                const centerY = rect.top + rect.height / 2;
+
+                // 模拟鼠标事件
+                const mouseDownEvent = new MouseEvent('mousedown', {
+                    bubbles: true,
+                    clientX: centerX,
+                    clientY: centerY,
+                    button: 0
+                });
+
+                handle.dispatchEvent(mouseDownEvent);
+                addLog('INFO', `模拟mousedown事件: (${centerX.toFixed(1)}, ${centerY.toFixed(1)})`);
+            } else {
+                addLog('ERROR', '无法强制点击：拖拽手柄未找到');
+            }
+        }
+
+        function highlightDragHandle() {
+            const button = document.getElementById('smart-translator-btn');
+            const handle = button?.querySelector('.drag-handle');
+
+            if (handle) {
+                // 添加高亮效果
+                handle.style.background = 'red !important';
+                handle.style.border = '2px solid yellow !important';
+                handle.style.boxShadow = '0 0 10px red !important';
+
+                addLog('INFO', '拖拽手柄已高亮显示');
+
+                setTimeout(() => {
+                    handle.style.background = '';
+                    handle.style.border = '';
+                    handle.style.boxShadow = '';
+                    addLog('INFO', '高亮效果已移除');
+                }, 3000);
+            } else {
+                addLog('ERROR', '无法高亮：拖拽手柄未找到');
+            }
+        }
+
+        function testEventBinding() {
+            const button = document.getElementById('smart-translator-btn');
+            const handle = button?.querySelector('.drag-handle');
+
+            if (handle) {
+                addLog('INFO', '测试事件绑定情况');
+                addLog('INFO', `onmousedown: ${typeof handle.onmousedown}`);
+                addLog('INFO', `onclick: ${typeof handle.onclick}`);
+
+                // 检查事件监听器（部分浏览器支持）
+                if (getEventListeners) {
+                    const listeners = getEventListeners(handle);
+                    addLog('INFO', `事件监听器: ${JSON.stringify(Object.keys(listeners))}`);
+                } else {
+                    addLog('WARN', '无法检查事件监听器（需要开发者工具）');
+                }
+            } else {
+                addLog('ERROR', '无法测试事件：拖拽手柄未找到');
+            }
+        }
+
+        function simulateDrag() {
+            const button = document.getElementById('smart-translator-btn');
+            const handle = button?.querySelector('.drag-handle');
+
+            if (handle) {
+                addLog('INFO', '开始模拟拖拽序列');
+                const rect = handle.getBoundingClientRect();
+                const startX = rect.left + rect.width / 2;
+                const startY = rect.top + rect.height / 2;
+
+                // 1. mousedown
+                handle.dispatchEvent(new MouseEvent('mousedown', {
+                    bubbles: true,
+                    clientX: startX,
+                    clientY: startY,
+                    button: 0
+                }));
+
+                setTimeout(() => {
+                    // 2. mousemove
+                    document.dispatchEvent(new MouseEvent('mousemove', {
+                        bubbles: true,
+                        clientX: startX + 50,
+                        clientY: startY + 50
+                    }));
+                }, 100);
+
+                setTimeout(() => {
+                    // 3. mouseup
+                    document.dispatchEvent(new MouseEvent('mouseup', {
+                        bubbles: true,
+                        clientX: startX + 50,
+                        clientY: startY + 50
+                    }));
+                }, 500);
+
+            } else {
+                addLog('ERROR', '无法模拟拖拽：拖拽手柄未找到');
+            }
+        }
+
+        function checkStyles() {
+            const button = document.getElementById('smart-translator-btn');
+            const handle = button?.querySelector('.drag-handle');
+
+            if (handle) {
+                const computed = window.getComputedStyle(handle);
+                addLog('INFO', '=== 样式检查 ===');
+                addLog('INFO', `pointer-events: ${computed.pointerEvents}`);
+                addLog('INFO', `z-index: ${computed.zIndex}`);
+                addLog('INFO', `position: ${computed.position}`);
+                addLog('INFO', `display: ${computed.display}`);
+                addLog('INFO', `cursor: ${computed.cursor}`);
+                addLog('INFO', `width: ${computed.width}`);
+                addLog('INFO', `height: ${computed.height}`);
+                addLog('INFO', `background: ${computed.background}`);
+                addLog('INFO', '=== 检查完成 ===');
+            } else {
+                addLog('ERROR', '无法检查样式：拖拽手柄未找到');
+            }
+        }
+
+        // 初始化
+        setupConsoleIntercept();
+
+        // 自动检测
+        setTimeout(detectButton, 1000);
+        setTimeout(analyzeDragHandle, 1500);
+
+        // 监听页面点击
+        document.addEventListener('click', (e) => {
+            addLog('INFO', `页面点击: ${e.target.tagName}.${e.target.className} 位置(${e.clientX}, ${e.clientY})`);
+        });
+
+        addLog('INFO', '拖拽调试系统已启动');
+    </script>
+</body>
+</html>

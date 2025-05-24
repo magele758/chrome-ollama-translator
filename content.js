@@ -215,20 +215,23 @@ class SmartWebTranslator {
           position: absolute !important;
           top: 2px !important;
           right: 2px !important;
-          font-size: 8px !important;
+          font-size: 10px !important;
           line-height: 1 !important;
-          color: rgba(255,255,255,0.6) !important;
+          color: rgba(255,255,255,0.8) !important;
           cursor: grab !important;
-          padding: 2px !important;
-          border-radius: 2px !important;
+          padding: 4px !important;
+          border-radius: 3px !important;
           transition: all 0.2s ease !important;
           pointer-events: auto !important;
-          z-index: 3 !important;
-          width: 12px !important;
-          height: 12px !important;
+          z-index: 999 !important;
+          width: 16px !important;
+          height: 16px !important;
           display: flex !important;
           align-items: center !important;
           justify-content: center !important;
+          background: rgba(0,0,0,0.1) !important;
+          border: 1px solid rgba(255,255,255,0.3) !important;
+          user-select: none !important;
         ">⋮⋮</div>
       </div>
       <div class="translator-menu menu-left-bottom" id="translator-menu" style="
@@ -413,29 +416,8 @@ class SmartWebTranslator {
     const icon = button.querySelector('.translator-icon');
     const menu = button.querySelector('.translator-menu');
 
-    // 简化点击事件处理，避免与拖拽冲突
-    icon.addEventListener('click', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-
-      // 如果正在拖拽，不处理点击
-      if (this.isDragging) {
-        return;
-      }
-
-      console.log('Icon clicked, menu display:', menu.style.display);
-
-      const isVisible = menu.style.display === 'block';
-      if (!isVisible) {
-        // 定位菜单到左下角
-        this.positionMenuLeftBottom(menu);
-        menu.style.display = 'block';
-        console.log('Menu shown');
-      } else {
-        menu.style.display = 'none';
-        console.log('Menu hidden');
-      }
-    });
+    // 注意：主图标的点击事件现在在 attachDragEvents 中处理
+    // 这里只处理菜单项的点击事件
 
     button.querySelector('#translate-page').addEventListener('click', (e) => {
       e.stopPropagation();
@@ -481,85 +463,207 @@ class SmartWebTranslator {
     });
   }
 
-  // 添加拖拽功能
+  // 添加拖拽功能 - 解决事件冲突版本
   attachDragEvents(button) {
     const dragHandle = button.querySelector('.drag-handle');
     const menu = button.querySelector('.translator-menu');
+    const icon = button.querySelector('.translator-icon');
 
     if (!dragHandle) {
-      console.error('拖拽手柄未找到！');
+      console.error('❌ 拖拽手柄未找到！');
       return;
     }
 
-    console.log('拖拽事件绑定到手柄:', dragHandle);
+    console.log('✅ 开始配置无冲突拖拽系统');
 
-    let startX, startY, startLeft, startTop;
+    // 拖拽状态管理
+    let dragState = {
+      isDragging: false,
+      isMouseDown: false,
+      startX: 0,
+      startY: 0,
+      startLeft: 0,
+      startTop: 0,
+      hasMoved: false,
+      downTime: 0
+    };
 
-    // 简化的拖拽实现
-    dragHandle.onmousedown = (e) => {
+    // 1. 拖拽手柄 - 只处理拖拽，不处理点击
+    dragHandle.addEventListener('mousedown', function(e) {
+      console.log('🎯 拖拽手柄 mousedown - 开始拖拽序列');
+
+      // 立即阻止事件传播，避免冲突
       e.preventDefault();
       e.stopPropagation();
+      e.stopImmediatePropagation();
 
-      console.log('🖱️ 拖拽开始');
+      startDrag(e);
+    }, { capture: true }); // 使用捕获阶段，优先处理
+
+    // 2. 主图标 - 只处理点击，延迟执行避免与拖拽冲突
+    icon.addEventListener('click', function(e) {
+      console.log('🖱️ 主图标点击检测');
+
+      // 如果刚刚完成拖拽，忽略点击
+      if (dragState.hasMoved) {
+        console.log('🚫 忽略点击：刚完成拖拽');
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+
+      // 延迟执行，确保不与拖拽冲突
+      setTimeout(() => {
+        if (!dragState.isDragging && !dragState.hasMoved) {
+          console.log('✅ 执行菜单切换');
+          toggleMenu();
+        }
+      }, 50);
+    });
+
+    // 拖拽开始函数
+    function startDrag(e) {
+      console.log('🚀 启动拖拽模式');
+
+      dragState = {
+        isDragging: false, // 还未开始真正拖拽
+        isMouseDown: true,
+        startX: e.clientX,
+        startY: e.clientY,
+        startLeft: button.getBoundingClientRect().left,
+        startTop: button.getBoundingClientRect().top,
+        hasMoved: false,
+        downTime: Date.now()
+      };
 
       // 关闭菜单
-      menu.style.display = 'none';
+      if (menu) {
+        menu.style.display = 'none';
+      }
 
-      // 获取初始位置
-      startX = e.clientX;
-      startY = e.clientY;
-      startLeft = parseInt(button.style.left) || this.buttonPosition.x;
-      startTop = parseInt(button.style.top) || this.buttonPosition.y;
+      // 添加拖拽预备样式
+      dragHandle.style.cursor = 'grabbing';
+      dragHandle.style.background = 'rgba(255,255,255,0.4)';
 
-      // 添加拖拽样式
-      button.querySelector('.translator-icon').classList.add('dragging');
+      // 绑定全局事件
+      document.addEventListener('mousemove', handleMouseMove, { passive: false, capture: true });
+      document.addEventListener('mouseup', handleMouseUp, { passive: false, capture: true });
 
-      // 全局鼠标事件
-      document.onmousemove = (e) => {
+      console.log('📊 拖拽初始数据:', dragState);
+    }
+
+    // 鼠标移动处理
+    function handleMouseMove(e) {
+      if (!dragState.isMouseDown) return;
+
+      const deltaX = e.clientX - dragState.startX;
+      const deltaY = e.clientY - dragState.startY;
+      const distance = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
+
+      // 移动阈值判断（避免微小移动被认为是拖拽）
+      if (distance > 5 && !dragState.isDragging) {
+        dragState.isDragging = true;
+        dragState.hasMoved = true;
+        console.log('🔄 开始真正拖拽');
+
+        // 添加拖拽样式
+        icon.classList.add('dragging');
+      }
+
+      if (dragState.isDragging) {
         e.preventDefault();
+        e.stopPropagation();
 
-        const newLeft = startLeft + e.clientX - startX;
-        const newTop = startTop + e.clientY - startY;
+        // 计算新位置
+        const newLeft = dragState.startLeft + deltaX;
+        const newTop = dragState.startTop + deltaY;
 
-        // 限制在视窗内
+        // 边界限制
         const maxLeft = window.innerWidth - 60;
         const maxTop = window.innerHeight - 60;
-
         const finalLeft = Math.max(10, Math.min(newLeft, maxLeft));
         const finalTop = Math.max(10, Math.min(newTop, maxTop));
 
         // 更新位置
         button.style.left = finalLeft + 'px';
         button.style.top = finalTop + 'px';
-
         this.buttonPosition = { x: finalLeft, y: finalTop };
-      };
 
-      document.onmouseup = () => {
-        console.log('🖱️ 拖拽结束');
+        // 偶尔输出位置信息
+        if (Math.random() < 0.1) {
+          console.log('🔄 拖拽中:', { left: finalLeft, top: finalTop });
+        }
+      }
+    }
 
-        // 清理事件
-        document.onmousemove = null;
-        document.onmouseup = null;
+    // 鼠标释放处理
+    function handleMouseUp(e) {
+      console.log('🏁 鼠标释放 - 结束拖拽序列');
 
-        // 移除拖拽样式
-        button.querySelector('.translator-icon').classList.remove('dragging');
+      const wasDragging = dragState.isDragging;
 
-        // 保存位置
+      // 清理全局事件
+      document.removeEventListener('mousemove', handleMouseMove, { capture: true });
+      document.removeEventListener('mouseup', handleMouseUp, { capture: true });
+
+      // 恢复样式
+      icon.classList.remove('dragging');
+      dragHandle.style.cursor = 'grab';
+      dragHandle.style.background = 'rgba(0,0,0,0.1)';
+
+      // 保存位置（如果有拖拽）
+      if (wasDragging) {
         this.saveButtonPosition();
-      };
-    };
+        console.log('💾 拖拽位置已保存');
+      }
 
-    // 手柄hover效果
-    dragHandle.onmouseenter = () => {
-      console.log('🔍 鼠标进入拖拽手柄');
-      dragHandle.style.background = 'rgba(255,255,255,0.3)';
-    };
+      // 重置状态（延迟重置hasMoved，避免影响点击检测）
+      dragState.isMouseDown = false;
+      dragState.isDragging = false;
 
-    dragHandle.onmouseleave = () => {
-      console.log('🔍 鼠标离开拖拽手柄');
-      dragHandle.style.background = '';
-    };
+      setTimeout(() => {
+        dragState.hasMoved = false;
+        console.log('🔄 拖拽状态已重置');
+      }, 100);
+    }
+
+    // 菜单切换函数
+    function toggleMenu() {
+      console.log('📱 切换菜单显示状态');
+      const isVisible = menu.style.display === 'block';
+
+      if (!isVisible) {
+        // 重新计算菜单位置
+        this.positionMenuLeftBottom(menu);
+        menu.style.display = 'block';
+        console.log('📱 菜单已显示');
+      } else {
+        menu.style.display = 'none';
+        console.log('📱 菜单已隐藏');
+      }
+    }
+
+    // 绑定函数到实例
+    handleMouseMove = handleMouseMove.bind(this);
+    handleMouseUp = handleMouseUp.bind(this);
+    toggleMenu = toggleMenu.bind(this);
+
+    // 手柄hover效果（简化，避免冲突）
+    dragHandle.addEventListener('mouseenter', () => {
+      if (!dragState.isDragging) {
+        dragHandle.style.background = 'rgba(255,255,255,0.3)';
+        dragHandle.style.transform = 'scale(1.1)';
+      }
+    });
+
+    dragHandle.addEventListener('mouseleave', () => {
+      if (!dragState.isDragging) {
+        dragHandle.style.background = 'rgba(0,0,0,0.1)';
+        dragHandle.style.transform = 'scale(1)';
+      }
+    });
+
+    console.log('🎉 无冲突拖拽系统配置完成');
   }
 
   // 定位菜单到左下角
@@ -1329,7 +1433,7 @@ class SmartWebTranslator {
       isTranslating: this.isTranslating,
       hasButton: !!document.getElementById('smart-translator-btn'),
       translatedCount: this.translatedElements.size,
-      version: '2.1.5-drag-menu-fixed'
+      version: '2.1.7-event-conflict-fix'
     };
   }
 
@@ -1359,7 +1463,7 @@ function isPDFPage() {
 
 // 初始化翻译器
 if (!isPDFPage()) {
-  console.log('=== Smart Web Translator v2.1.5-drag-menu-fixed ===');
+  console.log('=== Smart Web Translator v2.1.7-event-conflict-fix ===');
   console.log('加载时间:', new Date().toLocaleTimeString());
   console.log('PDF检查通过，开始创建实例...');
 

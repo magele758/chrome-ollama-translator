@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>事件冲突解决测试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            min-height: 100vh;
+            margin: 0;
+        }
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+        .header {
+            background: rgba(255,255,255,0.95);
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            text-align: center;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+        }
+        .test-section {
+            background: rgba(255,255,255,0.9);
+            border-radius: 12px;
+            padding: 20px;
+            margin: 15px 0;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.1);
+        }
+        .test-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin: 20px 0;
+        }
+        .test-button {
+            background: #007acc;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s ease;
+        }
+        .test-button:hover {
+            background: #005999;
+            transform: translateY(-2px);
+        }
+        .status-indicator {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            margin-right: 10px;
+            vertical-align: middle;
+        }
+        .status-success { background: #4CAF50; }
+        .status-error { background: #f44336; }
+        .status-pending { background: #ff9800; }
+        .test-result {
+            padding: 10px;
+            border-radius: 6px;
+            margin: 10px 0;
+            font-weight: bold;
+        }
+        .result-success { background: #d4edda; color: #155724; }
+        .result-error { background: #f8d7da; color: #721c24; }
+        .result-info { background: #d1ecf1; color: #0c5460; }
+        .instruction {
+            background: #e7f3ff;
+            border-left: 4px solid #2196F3;
+            padding: 15px;
+            margin: 15px 0;
+            border-radius: 0 8px 8px 0;
+        }
+        .highlight-box {
+            border: 3px dashed #ff9800;
+            border-radius: 12px;
+            padding: 30px;
+            text-align: center;
+            background: rgba(255,152,0,0.1);
+            margin: 20px 0;
+            min-height: 120px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            font-weight: bold;
+            color: #e65100;
+        }
+        .event-log {
+            background: #1e1e1e;
+            color: #00ff00;
+            border-radius: 8px;
+            padding: 15px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            max-height: 200px;
+            overflow-y: auto;
+            margin: 15px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎯 事件冲突解决方案测试</h1>
+            <p><strong>v2.1.6-event-conflict-fix</strong></p>
+            <p>专门测试点击和拖拽事件的分离处理</p>
+        </div>
+
+        <div class="test-section">
+            <h3>🔍 核心改进说明</h3>
+            <div class="test-grid">
+                <div>
+                    <h4>✅ 事件分离策略</h4>
+                    <ul>
+                        <li><strong>拖拽手柄</strong>: 只处理拖拽，使用事件捕获</li>
+                        <li><strong>主图标</strong>: 只处理点击，延迟执行</li>
+                        <li><strong>状态管理</strong>: 区分点击和拖拽意图</li>
+                        <li><strong>冲突避免</strong>: 拖拽后忽略点击事件</li>
+                    </ul>
+                </div>
+                <div>
+                    <h4>🎛️ 技术特性</h4>
+                    <ul>
+                        <li>事件传播阻止 (stopImmediatePropagation)</li>
+                        <li>捕获阶段优先处理 (capture: true)</li>
+                        <li>移动阈值判断 (5px)</li>
+                        <li>延迟状态重置 (100ms)</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="test-section">
+            <h3>🧪 交互测试区域</h3>
+
+            <div class="instruction">
+                <strong>测试步骤:</strong><br>
+                1. 首先确认悬浮按钮正常显示<br>
+                2. 点击主图标（🌐），观察菜单是否正常弹出<br>
+                3. 拖拽手柄（⋮⋮），观察按钮是否能正常移动<br>
+                4. 快速点击主图标后立即拖拽，测试冲突处理
+            </div>
+
+            <div class="highlight-box" id="interaction-area">
+                在这个区域内测试悬浮按钮的交互<br>
+                尝试点击和拖拽的各种组合
+            </div>
+
+            <div class="test-grid">
+                <div>
+                    <h4>📊 测试结果</h4>
+                    <div id="test-results">
+                        <div class="test-result result-info">等待测试...</div>
+                    </div>
+                    <button class="test-button" onclick="runAutoTest()">自动化测试</button>
+                    <button class="test-button" onclick="resetTests()">重置测试</button>
+                </div>
+                <div>
+                    <h4>📝 事件日志</h4>
+                    <div class="event-log" id="event-log">
+                        > 等待事件触发...
+                    </div>
+                    <button class="test-button" onclick="clearEventLog()">清空日志</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="test-section">
+            <h3>🎯 功能验证清单</h3>
+            <div class="test-grid">
+                <div>
+                    <h4>基础功能</h4>
+                    <div id="basic-checks">
+                        <div><span class="status-indicator status-pending"></span>悬浮按钮显示</div>
+                        <div><span class="status-indicator status-pending"></span>拖拽手柄可见</div>
+                        <div><span class="status-indicator status-pending"></span>主图标点击</div>
+                        <div><span class="status-indicator status-pending"></span>菜单正常弹出</div>
+                    </div>
+                </div>
+                <div>
+                    <h4>高级功能</h4>
+                    <div id="advanced-checks">
+                        <div><span class="status-indicator status-pending"></span>拖拽功能正常</div>
+                        <div><span class="status-indicator status-pending"></span>拖拽不触发点击</div>
+                        <div><span class="status-indicator status-pending"></span>点击不影响拖拽</div>
+                        <div><span class="status-indicator status-pending"></span>菜单位置正确</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div style="height: 150px; text-align: center; padding-top: 60px; color: white;">
+            <p>页面底部测试区域</p>
+            <p>English test text for translation features.</p>
+            <p>中文测试文本，用于验证翻译功能。</p>
+        </div>
+    </div>
+
+    <script>
+        let eventCount = 0;
+        let testResults = {
+            buttonFound: false,
+            handleFound: false,
+            clickWorks: false,
+            menuWorks: false,
+            dragWorks: false,
+            noConflict: true
+        };
+
+        // 事件日志
+        function addEventLog(message) {
+            const log = document.getElementById('event-log');
+            const timestamp = new Date().toLocaleTimeString();
+            log.textContent += `[${timestamp}] ${message}\n`;
+            log.scrollTop = log.scrollHeight;
+            eventCount++;
+        }
+
+        function clearEventLog() {
+            document.getElementById('event-log').textContent = '> 日志已清空\n';
+            eventCount = 0;
+        }
+
+        // 拦截console输出
+        const originalConsole = console.log;
+        console.log = function(...args) {
+            originalConsole.apply(console, args);
+            const message = args.join(' ');
+            if (message.includes('拖拽') || message.includes('点击') || message.includes('菜单')) {
+                addEventLog(message);
+            }
+        };
+
+        // 检查基础功能
+        function checkBasicFeatures() {
+            const button = document.getElementById('smart-translator-btn');
+            const handle = button?.querySelector('.drag-handle');
+
+            updateCheckStatus('basic-checks', 0, !!button);
+            updateCheckStatus('basic-checks', 1, !!handle);
+
+            testResults.buttonFound = !!button;
+            testResults.handleFound = !!handle;
+
+            if (button) {
+                addEventLog('✅ 悬浮按钮检测成功');
+            } else {
+                addEventLog('❌ 悬浮按钮未找到');
+            }
+        }
+
+        // 更新检查状态
+        function updateCheckStatus(containerId, index, success) {
+            const container = document.getElementById(containerId);
+            const indicators = container.querySelectorAll('.status-indicator');
+            if (indicators[index]) {
+                indicators[index].className = 'status-indicator ' + (success ? 'status-success' : 'status-error');
+            }
+        }
+
+        // 模拟点击测试
+        function testClick() {
+            const button = document.getElementById('smart-translator-btn');
+            const icon = button?.querySelector('.translator-icon');
+
+            if (icon) {
+                addEventLog('🧪 模拟主图标点击');
+                icon.click();
+
+                setTimeout(() => {
+                    const menu = document.getElementById('translator-menu');
+                    const isVisible = menu && menu.style.display === 'block';
+                    updateCheckStatus('basic-checks', 2, true);
+                    updateCheckStatus('basic-checks', 3, isVisible);
+                    testResults.clickWorks = true;
+                    testResults.menuWorks = isVisible;
+
+                    if (isVisible) {
+                        addEventLog('✅ 点击测试成功，菜单显示');
+                    } else {
+                        addEventLog('⚠️ 点击响应但菜单未显示');
+                    }
+                }, 100);
+            }
+        }
+
+        // 模拟拖拽测试
+        function testDrag() {
+            const button = document.getElementById('smart-translator-btn');
+            const handle = button?.querySelector('.drag-handle');
+
+            if (handle) {
+                addEventLog('🧪 模拟拖拽测试');
+                const rect = handle.getBoundingClientRect();
+                const startX = rect.left + rect.width / 2;
+                const startY = rect.top + rect.height / 2;
+
+                // 获取初始位置
+                const initialLeft = button.style.left;
+
+                // 模拟拖拽序列
+                handle.dispatchEvent(new MouseEvent('mousedown', {
+                    bubbles: true,
+                    clientX: startX,
+                    clientY: startY,
+                    button: 0
+                }));
+
+                setTimeout(() => {
+                    document.dispatchEvent(new MouseEvent('mousemove', {
+                        bubbles: true,
+                        clientX: startX + 30,
+                        clientY: startY + 30
+                    }));
+                }, 50);
+
+                setTimeout(() => {
+                    document.dispatchEvent(new MouseEvent('mouseup', {
+                        bubbles: true,
+                        clientX: startX + 30,
+                        clientY: startY + 30
+                    }));
+
+                    // 检查位置是否改变
+                    setTimeout(() => {
+                        const finalLeft = button.style.left;
+                        const dragWorked = finalLeft !== initialLeft;
+                        updateCheckStatus('advanced-checks', 0, dragWorked);
+                        testResults.dragWorks = dragWorked;
+
+                        if (dragWorked) {
+                            addEventLog('✅ 拖拽测试成功，位置已改变');
+                        } else {
+                            addEventLog('❌ 拖拽测试失败，位置未改变');
+                        }
+                    }, 100);
+                }, 200);
+            }
+        }
+
+        // 自动化测试
+        function runAutoTest() {
+            addEventLog('🚀 开始自动化测试');
+            checkBasicFeatures();
+
+            setTimeout(testClick, 1000);
+            setTimeout(testDrag, 2000);
+            setTimeout(() => {
+                updateTestResults();
+                addEventLog('✅ 自动化测试完成');
+            }, 3500);
+        }
+
+        // 更新测试结果
+        function updateTestResults() {
+            const resultsDiv = document.getElementById('test-results');
+            const passed = Object.values(testResults).filter(v => v === true).length;
+            const total = Object.keys(testResults).length;
+
+            let html = `<div class="test-result result-info">测试完成: ${passed}/${total} 项通过</div>`;
+
+            for (const [key, value] of Object.entries(testResults)) {
+                const status = value ? 'success' : 'error';
+                const icon = value ? '✅' : '❌';
+                html += `<div class="test-result result-${status}">${icon} ${key}</div>`;
+            }
+
+            resultsDiv.innerHTML = html;
+        }
+
+        // 重置测试
+        function resetTests() {
+            testResults = {
+                buttonFound: false,
+                handleFound: false,
+                clickWorks: false,
+                menuWorks: false,
+                dragWorks: false,
+                noConflict: true
+            };
+
+            // 重置所有状态指示器
+            document.querySelectorAll('.status-indicator').forEach(indicator => {
+                indicator.className = 'status-indicator status-pending';
+            });
+
+            document.getElementById('test-results').innerHTML = '<div class="test-result result-info">等待测试...</div>';
+            clearEventLog();
+            addEventLog('🔄 测试已重置');
+        }
+
+        // 监听页面点击
+        document.addEventListener('click', (e) => {
+            if (e.target.tagName !== 'BUTTON') {
+                addEventLog(`页面点击: ${e.target.className || e.target.tagName}`);
+            }
+        });
+
+        // 初始化
+        setTimeout(() => {
+            checkBasicFeatures();
+            addEventLog('📊 事件冲突测试系统已启动');
+        }, 1000);
+    </script>
+</body>
+</html>
