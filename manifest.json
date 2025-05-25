@@ -3,6 +3,8 @@
   "name": "AI Web Translator",
   "version": "1.0.0",
   "description": "Real-time web page translation using AI models with OpenAPI-like interfaces",
+  "author": "AI Web Translator Team",
+  "homepage_url": "https://github.com/magele758/chrome-ollama-translator.git",
   "permissions": [
     "activeTab",
     "storage",
