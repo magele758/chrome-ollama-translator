@@ -67,11 +67,15 @@ class SmartWebTranslator {
       // 使用默认设置
       this.settings = {
         isEnabled: true,
-        model: 'qwen3:latest',
         targetLanguage: 'zh-CN',
+        activeModelId: '',
         maxTextLength: 300,
         concurrentLimit: 3,
-        batchSize: 5
+        batchSize: 5,
+        timeout: 30,
+        showThinkingProcess: false,
+        enableImageUnderstanding: false,
+        models: {}
       };
     }
 
@@ -109,6 +113,11 @@ class SmartWebTranslator {
     } catch (error) {
       console.error('Error setting up message listener:', error);
     }
+
+    // 初始化图片理解功能
+    if (this.settings?.enableImageUnderstanding) {
+      this.initImageUnderstanding();
+    }
   }
 
   async getSettings() {
@@ -117,36 +126,48 @@ class SmartWebTranslator {
         chrome.runtime.sendMessage({ action: 'getSettings' }, (response) => {
           if (chrome.runtime.lastError) {
             console.warn('Error getting settings:', chrome.runtime.lastError);
-            // 返回默认设置
+            // 返回默认设置（新格式）
             resolve({
               isEnabled: true,
-              model: 'qwen3:latest',
               targetLanguage: 'zh-CN',
+              activeModelId: '',
               maxTextLength: 300,
               concurrentLimit: 3,
-              batchSize: 5
+              batchSize: 5,
+              timeout: 30,
+              showThinkingProcess: false,
+              enableImageUnderstanding: false,
+              models: {}
             });
           } else {
             resolve(response || {
               isEnabled: true,
-              model: 'qwen3:latest',
               targetLanguage: 'zh-CN',
+              activeModelId: '',
               maxTextLength: 300,
               concurrentLimit: 3,
-              batchSize: 5
+              batchSize: 5,
+              timeout: 30,
+              showThinkingProcess: false,
+              enableImageUnderstanding: false,
+              models: {}
             });
           }
         });
       } catch (error) {
         console.error('Error in getSettings:', error);
-        // 返回默认设置
+        // 返回默认设置（新格式）
         resolve({
           isEnabled: true,
-          model: 'qwen3:latest',
           targetLanguage: 'zh-CN',
+          activeModelId: '',
           maxTextLength: 300,
           concurrentLimit: 3,
-          batchSize: 5
+          batchSize: 5,
+          timeout: 30,
+          showThinkingProcess: false,
+          enableImageUnderstanding: false,
+          models: {}
         });
       }
     });
@@ -154,17 +175,61 @@ class SmartWebTranslator {
 
   // 加载按钮位置
   loadButtonPosition() {
-    const saved = localStorage.getItem('smart-translator-position');
-    if (saved) {
-      const position = JSON.parse(saved);
-      // 确保位置在可视区域内，留出足够的菜单显示空间
-      this.buttonPosition.x = Math.max(10, Math.min(position.x, window.innerWidth - 60));
-      this.buttonPosition.y = Math.max(60, Math.min(position.y, window.innerHeight - 60));
-    } else {
-      // 默认位置：右下角，但留出菜单空间
-      this.buttonPosition.x = window.innerWidth - 70;
-      this.buttonPosition.y = window.innerHeight - 200; // 留出菜单显示空间
+    try {
+      const saved = localStorage.getItem('smart-translator-position');
+      if (saved) {
+        const position = JSON.parse(saved);
+        console.log('📍 加载保存的位置:', position);
+
+        // 验证位置是否合理
+        if (this.isValidPosition(position)) {
+          this.buttonPosition.x = position.x;
+          this.buttonPosition.y = position.y;
+          console.log('✅ 位置验证通过');
+        } else {
+          console.log('❌ 保存的位置无效，使用默认位置');
+          this.setDefaultPosition();
+        }
+      } else {
+        console.log('📍 没有保存的位置，使用默认位置');
+        this.setDefaultPosition();
+      }
+    } catch (error) {
+      console.error('❌ 加载位置时出错:', error);
+      this.setDefaultPosition();
     }
+
+    console.log('📍 最终按钮位置:', this.buttonPosition);
+  }
+
+  // 验证位置是否合理
+  isValidPosition(position) {
+    const viewportWidth = window.innerWidth;
+    const viewportHeight = window.innerHeight;
+    const buttonSize = 50;
+    const margin = 10;
+
+    // 检查位置是否在合理范围内
+    return position &&
+           typeof position.x === 'number' &&
+           typeof position.y === 'number' &&
+           position.x >= margin &&
+           position.x <= viewportWidth - buttonSize - margin &&
+           position.y >= margin &&
+           position.y <= viewportHeight - buttonSize - margin;
+  }
+
+  // 设置默认位置
+  setDefaultPosition() {
+    const viewportWidth = window.innerWidth;
+    const viewportHeight = window.innerHeight;
+
+    this.buttonPosition = {
+      x: viewportWidth - 70,
+      y: viewportHeight - 200
+    };
+
+    console.log('📍 设置默认位置:', this.buttonPosition);
   }
 
   // 保存按钮位置
@@ -188,6 +253,7 @@ class SmartWebTranslator {
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
       user-select: none !important;
       pointer-events: auto !important;
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
     `;
 
     button.innerHTML = `
@@ -200,9 +266,9 @@ class SmartWebTranslator {
         align-items: center !important;
         justify-content: center !important;
         font-size: 20px !important;
-        cursor: pointer !important;
+        cursor: grab !important;
         box-shadow: 0 4px 12px rgba(0,0,0,0.15) !important;
-        transition: all 0.3s ease !important;
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
         position: relative !important;
         overflow: hidden !important;
       ">
@@ -210,31 +276,22 @@ class SmartWebTranslator {
           z-index: 2 !important;
           pointer-events: none !important;
           color: white !important;
+          transition: transform 0.3s ease !important;
         ">🌐</span>
-        <div class="drag-handle" title="拖拽移动" style="
+        <div class="ripple-effect" style="
           position: absolute !important;
-          top: 2px !important;
-          right: 2px !important;
-          font-size: 10px !important;
-          line-height: 1 !important;
-          color: rgba(255,255,255,0.8) !important;
-          cursor: grab !important;
-          padding: 4px !important;
-          border-radius: 3px !important;
-          transition: all 0.2s ease !important;
-          pointer-events: auto !important;
-          z-index: 999 !important;
-          width: 16px !important;
-          height: 16px !important;
-          display: flex !important;
-          align-items: center !important;
-          justify-content: center !important;
-          background: rgba(0,0,0,0.1) !important;
-          border: 1px solid rgba(255,255,255,0.3) !important;
-          user-select: none !important;
-        ">⋮⋮</div>
+          top: 50% !important;
+          left: 50% !important;
+          width: 0 !important;
+          height: 0 !important;
+          border-radius: 50% !important;
+          background: rgba(255,255,255,0.3) !important;
+          transform: translate(-50%, -50%) !important;
+          transition: all 0.6s ease !important;
+          pointer-events: none !important;
+        "></div>
       </div>
-      <div class="translator-menu menu-left-bottom" id="translator-menu" style="
+      <div class="translator-menu" id="translator-menu" style="
         display: none !important;
         position: fixed !important;
         background: white !important;
@@ -245,6 +302,10 @@ class SmartWebTranslator {
         border: 2px solid #667eea !important;
         z-index: 10001 !important;
         font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+        backdrop-filter: blur(10px) !important;
+        transform: scale(0.9) translateY(-10px) !important;
+        opacity: 0 !important;
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
       ">
         <div class="menu-item" id="translate-page" style="
           display: flex !important;
@@ -302,6 +363,25 @@ class SmartWebTranslator {
           <span class="menu-icon" style="margin-right: 8px !important; font-size: 14px !important;">🧹</span>
           <span>清除翻译</span>
         </div>
+        <div class="menu-divider" style="
+          height: 1px !important;
+          background: #eee !important;
+          margin: 4px 0 !important;
+        "></div>
+        <div class="menu-item" id="reset-position" style="
+          display: flex !important;
+          align-items: center !important;
+          padding: 10px 12px !important;
+          cursor: pointer !important;
+          border-radius: 8px !important;
+          transition: all 0.2s ease !important;
+          font-size: 13px !important;
+          color: #333 !important;
+          margin: 2px 0 !important;
+        ">
+          <span class="menu-icon" style="margin-right: 8px !important; font-size: 14px !important;">📍</span>
+          <span>重置位置</span>
+        </div>
         <div class="menu-item" id="open-settings" style="
           display: flex !important;
           align-items: center !important;
@@ -353,15 +433,44 @@ class SmartWebTranslator {
       </div>
     `;
 
-    console.log('Button HTML created with inline styles');
+    console.log('Button HTML created with enhanced styles');
 
-    // 添加基础的CSS动画支持
+    // 添加增强的CSS动画支持
     const style = document.createElement('style');
     style.textContent = `
       @keyframes pulse {
         0% { box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3) !important; }
         50% { box-shadow: 0 6px 20px rgba(102, 126, 234, 0.6) !important; }
         100% { box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3) !important; }
+      }
+
+      @keyframes ripple {
+        from {
+          width: 0 !important;
+          height: 0 !important;
+          opacity: 1 !important;
+        }
+        to {
+          width: 100px !important;
+          height: 100px !important;
+          opacity: 0 !important;
+        }
+      }
+
+      @keyframes menuSlideIn {
+        from {
+          opacity: 0 !important;
+          transform: scale(0.9) translateY(-10px) !important;
+        }
+        to {
+          opacity: 1 !important;
+          transform: scale(1) translateY(0) !important;
+        }
+      }
+
+      @keyframes buttonBounce {
+        0%, 100% { transform: scale(1) !important; }
+        50% { transform: scale(1.1) !important; }
       }
 
       .translator-icon:hover {
@@ -379,15 +488,15 @@ class SmartWebTranslator {
         cursor: grabbing !important;
       }
 
-      .drag-handle:hover {
-        background: rgba(255,255,255,0.3) !important;
-        color: rgba(255,255,255,1) !important;
-        transform: scale(1.2) !important;
+      .translator-icon.snapping {
+        animation: buttonBounce 0.4s ease !important;
       }
 
-      .drag-handle:active {
-        cursor: grabbing !important;
-        background: rgba(255,255,255,0.4) !important;
+      .translator-menu.show {
+        display: block !important;
+        animation: menuSlideIn 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+        opacity: 1 !important;
+        transform: scale(1) translateY(0) !important;
       }
 
       .menu-item:hover {
@@ -395,360 +504,341 @@ class SmartWebTranslator {
         color: white !important;
         transform: translateX(2px) !important;
       }
+
+      .ripple-effect.animate {
+        animation: ripple 0.6s ease-out !important;
+      }
     `;
 
     document.head.appendChild(style);
     document.body.appendChild(button);
 
-    console.log('Button added to DOM with inline styles');
+    console.log('Enhanced button added to DOM');
 
     // 添加事件监听
     try {
-      this.attachButtonEvents(button);
-      this.attachDragEvents(button);
-      console.log('Events attached successfully');
+      this.attachEnhancedEvents(button);
+      console.log('Enhanced events attached successfully');
     } catch (error) {
       console.error('Error attaching events:', error);
     }
   }
 
-  attachButtonEvents(button) {
+  attachEnhancedEvents(button) {
     const icon = button.querySelector('.translator-icon');
     const menu = button.querySelector('.translator-menu');
 
-    // 注意：主图标的点击事件现在在 attachDragEvents 中处理
-    // 这里只处理菜单项的点击事件
+    console.log('🎯 配置简单交互模式...');
 
-    button.querySelector('#translate-page').addEventListener('click', (e) => {
+    const self = this;
+
+    // 添加拖拽把手到按钮
+    const dragHandle = document.createElement('div');
+    dragHandle.className = 'drag-handle';
+    dragHandle.innerHTML = '⋮⋮';
+    dragHandle.style.cssText = `
+      position: absolute !important;
+      top: -5px !important;
+      right: -5px !important;
+      width: 16px !important;
+      height: 16px !important;
+      background: rgba(255,255,255,0.9) !important;
+      border: 1px solid #ccc !important;
+      border-radius: 50% !important;
+      font-size: 8px !important;
+      line-height: 14px !important;
+      text-align: center !important;
+      cursor: grab !important;
+      user-select: none !important;
+      font-family: monospace !important;
+      color: #666 !important;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.2) !important;
+      z-index: 1 !important;
+    `;
+
+    button.appendChild(dragHandle);
+
+    // 拖拽状态
+    let isDragging = false;
+    let startX = 0;
+    let startY = 0;
+    let startLeft = 0;
+    let startTop = 0;
+
+    // 菜单显示/隐藏
+    const showMenu = () => {
+      console.log('📱 显示菜单');
+      console.log('🎯 菜单元素:', menu);
+      console.log('🎯 菜单初始状态:', {
+        display: menu.style.display,
+        className: menu.className,
+        parentElement: menu.parentElement
+      });
+
+      const rect = button.getBoundingClientRect();
+      console.log('🎯 按钮位置:', rect);
+
+      let x = rect.left;
+      let y = rect.bottom + 10;
+
+      // 边界检查
+      if (x + 180 > window.innerWidth) x = rect.right - 180;
+      if (y + 200 > window.innerHeight) y = rect.top - 210;
+
+      console.log('🎯 计算的菜单位置:', { x, y });
+
+      menu.style.left = Math.max(10, x) + 'px';
+      menu.style.top = Math.max(10, y) + 'px';
+      menu.style.display = 'block';
+      menu.classList.add('show');
+
+      // 直接设置可见性样式，确保菜单显示
+      menu.style.opacity = '1';
+      menu.style.transform = 'scale(1) translateY(0)';
+      menu.style.zIndex = '10001';
+
+      console.log('🎯 设置后菜单状态:', {
+        left: menu.style.left,
+        top: menu.style.top,
+        display: menu.style.display,
+        opacity: menu.style.opacity,
+        transform: menu.style.transform,
+        className: menu.className
+      });
+    };
+
+    const hideMenu = () => {
+      console.log('📱 隐藏菜单');
+      console.log('🎯 隐藏前菜单状态:', {
+        left: menu.style.left,
+        top: menu.style.top,
+        display: menu.style.display,
+        className: menu.className,
+        zIndex: menu.style.zIndex
+      });
+
+      // 立即设置隐藏样式
+      menu.style.opacity = '0';
+      menu.style.transform = 'scale(0.9) translateY(-10px)';
+      menu.classList.remove('show');
+
+      setTimeout(() => {
+        if (!menu.classList.contains('show')) {
+          menu.style.display = 'none';
+          console.log('📱 菜单已彻底隐藏');
+        }
+      }, 300);
+    };
+
+    const toggleMenu = () => {
+      console.log('🔄 切换菜单状态');
+
+      // 检查菜单当前是否显示
+      const isVisible = menu.classList.contains('show') && menu.style.display !== 'none';
+
+      console.log('📱 当前菜单状态:', {
+        hasShowClass: menu.classList.contains('show'),
+        displayStyle: menu.style.display,
+        isVisible: isVisible
+      });
+
+      if (isVisible) {
+        hideMenu();
+      } else {
+        showMenu();
+      }
+    };
+
+    // 拖拽功能（只能通过拖拽把手）
+    const startDrag = (e) => {
+      console.log('🚀 开始拖拽');
+
+      isDragging = true;
+      startX = e.clientX;
+      startY = e.clientY;
+
+      const rect = button.getBoundingClientRect();
+      startLeft = rect.left;
+      startTop = rect.top;
+
+      dragHandle.style.cursor = 'grabbing';
+      document.body.style.userSelect = 'none';
+
+      // 隐藏菜单
+      hideMenu();
+
+      document.addEventListener('mousemove', handleDrag);
+      document.addEventListener('mouseup', endDrag);
+
+      e.preventDefault();
+      e.stopPropagation();
+    };
+
+    const handleDrag = (e) => {
+      if (!isDragging) return;
+
+      const deltaX = e.clientX - startX;
+      const deltaY = e.clientY - startY;
+
+      let newX = startLeft + deltaX;
+      let newY = startTop + deltaY;
+
+      // 边界限制
+      newX = Math.max(10, Math.min(newX, window.innerWidth - 60));
+      newY = Math.max(10, Math.min(newY, window.innerHeight - 60));
+
+      button.style.left = newX + 'px';
+      button.style.top = newY + 'px';
+    };
+
+    const endDrag = (e) => {
+      console.log('🏁 拖拽结束');
+
+      isDragging = false;
+
+      document.removeEventListener('mousemove', handleDrag);
+      document.removeEventListener('mouseup', endDrag);
+
+      dragHandle.style.cursor = 'grab';
+      document.body.style.userSelect = '';
+
+      // 保存位置
+      const rect = button.getBoundingClientRect();
+      self.buttonPosition = { x: rect.left, y: rect.top };
+      self.saveButtonPosition();
+      console.log('💾 位置保存:', self.buttonPosition);
+    };
+
+    // 事件绑定
+
+    // 主按钮点击 - 显示/隐藏菜单
+    icon.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      console.log('🖱️ 按钮点击事件触发');
+      console.log('🎯 点击的元素:', e.target);
+      console.log('🎯 Icon元素:', icon);
+      toggleMenu();
+    });
+
+    // 拖拽把手 - 只负责拖拽
+    dragHandle.addEventListener('mousedown', startDrag);
+
+    // 点击外部隐藏菜单
+    document.addEventListener('click', (e) => {
+      if (!button.contains(e.target)) {
+        hideMenu();
+      }
+    });
+
+    // 菜单项事件
+    this.setupMenuEvents(menu);
+
+    // 强制重置菜单初始状态
+    console.log('🔧 重置菜单初始状态');
+    menu.style.display = 'none';
+    menu.classList.remove('show');
+    console.log('🎯 重置后菜单状态:', {
+      display: menu.style.display,
+      className: menu.className
+    });
+
+    console.log('✅ 事件绑定完成:', {
+      iconElement: !!icon,
+      menuElement: !!menu,
+      dragHandleElement: !!dragHandle
+    });
+  }
+
+  // 设置菜单事件
+  setupMenuEvents(menu) {
+    // 翻译页面
+    menu.querySelector('#translate-page').addEventListener('click', (e) => {
       e.stopPropagation();
       this.translatePage();
-      menu.style.display = 'none';
+      this.hideMenuImmediate();
     });
 
-    button.querySelector('#stop-translation').addEventListener('click', (e) => {
+    // 停止翻译
+    menu.querySelector('#stop-translation').addEventListener('click', (e) => {
       e.stopPropagation();
       this.stopTranslation();
-      menu.style.display = 'none';
+      this.hideMenuImmediate();
     });
 
-    button.querySelector('#toggle-display').addEventListener('click', (e) => {
+    // 切换显示
+    menu.querySelector('#toggle-display').addEventListener('click', (e) => {
       e.stopPropagation();
       this.toggleTranslationDisplay();
-      menu.style.display = 'none';
+      this.hideMenuImmediate();
     });
 
-    button.querySelector('#clear-translations').addEventListener('click', (e) => {
+    // 清除翻译
+    menu.querySelector('#clear-translations').addEventListener('click', (e) => {
       e.stopPropagation();
       this.clearAllTranslations();
-      menu.style.display = 'none';
+      this.hideMenuImmediate();
     });
 
-    button.querySelector('#open-settings').addEventListener('click', (e) => {
+    // 重置位置
+    menu.querySelector('#reset-position').addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.resetButtonPosition();
+      this.hideMenuImmediate();
+    });
+
+    // 打开设置
+    menu.querySelector('#open-settings').addEventListener('click', (e) => {
       e.stopPropagation();
       try {
-        // 通过background script打开设置页面
         chrome.runtime.sendMessage({ action: 'openOptionsPage' });
       } catch (error) {
         console.warn('无法打开设置页面:', error);
         this.showNotification('设置功能暂不可用', 'warning');
       }
+      this.hideMenuImmediate();
+    });
+  }
+
+  // 立即隐藏菜单
+  hideMenuImmediate() {
+    const menu = document.querySelector('#translator-menu');
+    if (menu) {
+      menu.classList.remove('show');
       menu.style.display = 'none';
-    });
-
-    // 点击页面其他地方关闭菜单
-    document.addEventListener('click', (e) => {
-      if (!button.contains(e.target)) {
-        menu.style.display = 'none';
-      }
-    });
+    }
   }
 
-  // 添加拖拽功能 - 解决事件冲突版本
-  attachDragEvents(button) {
-    const dragHandle = button.querySelector('.drag-handle');
-    const menu = button.querySelector('.translator-menu');
-    const icon = button.querySelector('.translator-icon');
+  // 重置按钮位置
+  resetButtonPosition() {
+    console.log('📍 重置按钮位置');
 
-    if (!dragHandle) {
-      console.error('❌ 拖拽手柄未找到！');
-      return;
-    }
-
-    console.log('✅ 开始配置无冲突拖拽系统');
-
-    // 拖拽状态管理
-    let dragState = {
-      isDragging: false,
-      isMouseDown: false,
-      startX: 0,
-      startY: 0,
-      startLeft: 0,
-      startTop: 0,
-      hasMoved: false,
-      downTime: 0
-    };
-
-    // 1. 拖拽手柄 - 只处理拖拽，不处理点击
-    dragHandle.addEventListener('mousedown', function(e) {
-      console.log('🎯 拖拽手柄 mousedown - 开始拖拽序列');
-
-      // 立即阻止事件传播，避免冲突
-      e.preventDefault();
-      e.stopPropagation();
-      e.stopImmediatePropagation();
-
-      startDrag(e);
-    }, { capture: true }); // 使用捕获阶段，优先处理
-
-    // 2. 主图标 - 只处理点击，延迟执行避免与拖拽冲突
-    icon.addEventListener('click', function(e) {
-      console.log('🖱️ 主图标点击检测');
-
-      // 如果刚刚完成拖拽，忽略点击
-      if (dragState.hasMoved) {
-        console.log('🚫 忽略点击：刚完成拖拽');
-        e.preventDefault();
-        e.stopPropagation();
-        return;
-      }
-
-      // 延迟执行，确保不与拖拽冲突
-      setTimeout(() => {
-        if (!dragState.isDragging && !dragState.hasMoved) {
-          console.log('✅ 执行菜单切换');
-          toggleMenu();
-        }
-      }, 50);
-    });
-
-    // 拖拽开始函数
-    function startDrag(e) {
-      console.log('🚀 启动拖拽模式');
-
-      dragState = {
-        isDragging: false, // 还未开始真正拖拽
-        isMouseDown: true,
-        startX: e.clientX,
-        startY: e.clientY,
-        startLeft: button.getBoundingClientRect().left,
-        startTop: button.getBoundingClientRect().top,
-        hasMoved: false,
-        downTime: Date.now()
-      };
-
-      // 关闭菜单
-      if (menu) {
-        menu.style.display = 'none';
-      }
-
-      // 添加拖拽预备样式
-      dragHandle.style.cursor = 'grabbing';
-      dragHandle.style.background = 'rgba(255,255,255,0.4)';
-
-      // 绑定全局事件
-      document.addEventListener('mousemove', handleMouseMove, { passive: false, capture: true });
-      document.addEventListener('mouseup', handleMouseUp, { passive: false, capture: true });
-
-      console.log('📊 拖拽初始数据:', dragState);
-    }
-
-    // 鼠标移动处理
-    function handleMouseMove(e) {
-      if (!dragState.isMouseDown) return;
-
-      const deltaX = e.clientX - dragState.startX;
-      const deltaY = e.clientY - dragState.startY;
-      const distance = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
-
-      // 移动阈值判断（避免微小移动被认为是拖拽）
-      if (distance > 5 && !dragState.isDragging) {
-        dragState.isDragging = true;
-        dragState.hasMoved = true;
-        console.log('🔄 开始真正拖拽');
-
-        // 添加拖拽样式
-        icon.classList.add('dragging');
-      }
-
-      if (dragState.isDragging) {
-        e.preventDefault();
-        e.stopPropagation();
-
-        // 计算新位置
-        const newLeft = dragState.startLeft + deltaX;
-        const newTop = dragState.startTop + deltaY;
-
-        // 边界限制
-        const maxLeft = window.innerWidth - 60;
-        const maxTop = window.innerHeight - 60;
-        const finalLeft = Math.max(10, Math.min(newLeft, maxLeft));
-        const finalTop = Math.max(10, Math.min(newTop, maxTop));
-
-        // 更新位置
-        button.style.left = finalLeft + 'px';
-        button.style.top = finalTop + 'px';
-        this.buttonPosition = { x: finalLeft, y: finalTop };
-
-        // 偶尔输出位置信息
-        if (Math.random() < 0.1) {
-          console.log('🔄 拖拽中:', { left: finalLeft, top: finalTop });
-        }
-      }
-    }
-
-    // 鼠标释放处理
-    function handleMouseUp(e) {
-      console.log('🏁 鼠标释放 - 结束拖拽序列');
-
-      const wasDragging = dragState.isDragging;
-
-      // 清理全局事件
-      document.removeEventListener('mousemove', handleMouseMove, { capture: true });
-      document.removeEventListener('mouseup', handleMouseUp, { capture: true });
-
-      // 恢复样式
-      icon.classList.remove('dragging');
-      dragHandle.style.cursor = 'grab';
-      dragHandle.style.background = 'rgba(0,0,0,0.1)';
-
-      // 保存位置（如果有拖拽）
-      if (wasDragging) {
-        this.saveButtonPosition();
-        console.log('💾 拖拽位置已保存');
-      }
-
-      // 重置状态（延迟重置hasMoved，避免影响点击检测）
-      dragState.isMouseDown = false;
-      dragState.isDragging = false;
-
-      setTimeout(() => {
-        dragState.hasMoved = false;
-        console.log('🔄 拖拽状态已重置');
-      }, 100);
-    }
-
-    // 菜单切换函数
-    function toggleMenu() {
-      console.log('📱 切换菜单显示状态');
-      const isVisible = menu.style.display === 'block';
-
-      if (!isVisible) {
-        // 重新计算菜单位置
-        this.positionMenuLeftBottom(menu);
-        menu.style.display = 'block';
-        console.log('📱 菜单已显示');
-      } else {
-        menu.style.display = 'none';
-        console.log('📱 菜单已隐藏');
-      }
-    }
-
-    // 绑定函数到实例
-    handleMouseMove = handleMouseMove.bind(this);
-    handleMouseUp = handleMouseUp.bind(this);
-    toggleMenu = toggleMenu.bind(this);
-
-    // 手柄hover效果（简化，避免冲突）
-    dragHandle.addEventListener('mouseenter', () => {
-      if (!dragState.isDragging) {
-        dragHandle.style.background = 'rgba(255,255,255,0.3)';
-        dragHandle.style.transform = 'scale(1.1)';
-      }
-    });
-
-    dragHandle.addEventListener('mouseleave', () => {
-      if (!dragState.isDragging) {
-        dragHandle.style.background = 'rgba(0,0,0,0.1)';
-        dragHandle.style.transform = 'scale(1)';
-      }
-    });
-
-    console.log('🎉 无冲突拖拽系统配置完成');
-  }
-
-  // 定位菜单到左下角
-  positionMenuLeftBottom(menu) {
     const button = document.getElementById('smart-translator-btn');
     if (!button) return;
 
-    const buttonRect = button.getBoundingClientRect();
+    // 计算默认位置（右下角，留出安全边距）
+    const defaultX = window.innerWidth - 70;
+    const defaultY = window.innerHeight - 200;
 
-    // 计算菜单的绝对位置
-    const menuLeft = buttonRect.left - 10; // 稍微左偏一点
-    const menuTop = buttonRect.bottom + 5; // 在按钮下方
+    this.buttonPosition = { x: defaultX, y: defaultY };
 
-    // 确保菜单不会超出视窗
-    const maxLeft = window.innerWidth - 180; // 菜单宽度约160px + 20px边距
-    const maxTop = window.innerHeight - 200; // 菜单高度约180px + 20px边距
+    // 应用位置
+    button.style.left = defaultX + 'px';
+    button.style.top = defaultY + 'px';
 
-    const finalLeft = Math.max(10, Math.min(menuLeft, maxLeft));
-    const finalTop = Math.max(10, Math.min(menuTop, maxTop));
-
-    // 使用fixed定位，设置计算出的绝对位置
-    menu.style.position = 'fixed';
-    menu.style.left = finalLeft + 'px';
-    menu.style.top = finalTop + 'px';
-    menu.style.bottom = 'auto';
-    menu.style.transform = 'none';
-
-    console.log('菜单定位到:', { left: finalLeft, top: finalTop });
-  }
-
-  // 停止翻译
-  stopTranslation() {
-    if (this.abortController) {
-      this.abortController.abort();
-      this.abortController = null;
-    }
-
-    this.isTranslating = false;
-    this.translationQueue = [];
-
-    // 更新UI
-    this.updateTranslationUI(false);
-    this.showNotification('翻译已停止', 'info');
-  }
-
-  // 更新翻译UI状态
-  updateTranslationUI(isTranslating, progress = null) {
-    const icon = document.querySelector('.translator-icon');
-    const progressElement = document.getElementById('translation-progress');
-    const stopButton = document.getElementById('stop-translation');
-    const translateButton = document.getElementById('translate-page');
-
+    // 添加动画效果
+    const icon = button.querySelector('.translator-icon');
     if (icon) {
-      if (isTranslating) {
-        icon.classList.add('translating');
-      } else {
-        icon.classList.remove('translating');
-      }
+      icon.classList.add('snapping');
+      setTimeout(() => {
+        icon.classList.remove('snapping');
+      }, 400);
     }
 
-    if (stopButton) {
-      stopButton.style.display = isTranslating ? 'block' : 'none';
-    }
+    // 保存位置
+    this.saveButtonPosition();
 
-    if (translateButton) {
-      translateButton.style.display = isTranslating ? 'none' : 'block';
-    }
-
-    if (progressElement) {
-      if (isTranslating && progress) {
-        progressElement.style.display = 'block';
-        const progressBar = progressElement.querySelector('.progress-fill');
-        const progressText = progressElement.querySelector('.progress-text');
-
-        const percentage = Math.round((progress.completed / progress.total) * 100);
-        if (progressBar) {
-          progressBar.style.width = percentage + '%';
-        }
-        if (progressText) {
-          progressText.textContent = `翻译中... ${progress.completed}/${progress.total}`;
-        }
-      } else {
-        progressElement.style.display = 'none';
-      }
-    }
+    this.showNotification('位置已重置到右下角', 'success');
   }
 
   // 智能文本节点筛选
@@ -882,10 +972,14 @@ class SmartWebTranslator {
       return;
     }
 
-    if (!this.settings.model || this.settings.model.trim() === '') {
-      this.showNotification('请先在设置中配置模型名称', 'warning');
+    // 检查新的模型配置格式
+    if (!this.settings.activeModelId || !this.settings.models || !this.settings.models[this.settings.activeModelId]) {
+      this.showNotification('请先在设置中配置并选择翻译模型', 'warning');
       return;
     }
+
+    const activeModel = this.settings.models[this.settings.activeModelId];
+    console.log('使用翻译模型:', activeModel.displayName || activeModel.name);
 
     this.isTranslating = true;
     this.abortController = new AbortController(); // 创建中止控制器
@@ -1075,7 +1169,7 @@ class SmartWebTranslator {
     return chunks;
   }
 
-  addTranslationOverlay(textNode, originalText, translatedText) {
+  addTranslationOverlay(textNode, originalText, translationResult) {
     if (this.translatedElements.has(textNode)) {
       return; // 已经翻译过了
     }
@@ -1084,18 +1178,30 @@ class SmartWebTranslator {
       const parent = textNode.parentElement;
       if (!parent) return;
 
+      // 提取翻译结果和思考过程
+      const translatedText = translationResult.translatedText || translationResult;
+      const thinkingProcess = translationResult.thinkingProcess || '';
+
       // 创建包装容器
       const wrapper = document.createElement('span');
       wrapper.className = 'translated-element';
       wrapper.dataset.originalText = originalText;
       wrapper.dataset.translatedText = translatedText;
-      wrapper.dataset.displayMode = 'inline'; // 'original', 'inline', 'translated'
+      wrapper.dataset.thinkingProcess = thinkingProcess;
+      wrapper.dataset.displayMode = 'inline'; // 'original', 'inline', 'translated', 'thinking'
 
       // 创建原文和翻译的结构：原文 [翻译]
-      wrapper.innerHTML = `
+      let content = `
         <span class="original-text">${originalText}</span>
         <span class="translation-inline">[${translatedText}]</span>
       `;
+
+      // 如果有思考过程且设置为显示，添加思考标记
+      if (thinkingProcess && this.settings?.showThinkingProcess) {
+        content += `<span class="thinking-indicator" title="点击查看AI思考过程">🧠</span>`;
+      }
+
+      wrapper.innerHTML = content;
 
       // 替换原文本节点
       parent.replaceChild(wrapper, textNode);
@@ -1107,13 +1213,18 @@ class SmartWebTranslator {
       });
 
       // 添加提示
-      wrapper.title = '点击切换显示模式';
+      let tooltip = '点击切换显示模式';
+      if (thinkingProcess) {
+        tooltip += ' | 包含AI思考过程';
+      }
+      wrapper.title = tooltip;
 
       // 记录翻译
       this.translatedElements.set(wrapper, {
         originalNode: textNode,
         originalText,
-        translatedText
+        translatedText,
+        thinkingProcess
       });
 
       this.originalTexts.set(wrapper, originalText);
@@ -1126,6 +1237,7 @@ class SmartWebTranslator {
   toggleTextNodeDisplay(wrapper) {
     const originalText = wrapper.dataset.originalText;
     const translatedText = wrapper.dataset.translatedText;
+    const thinkingProcess = wrapper.dataset.thinkingProcess;
     const currentMode = wrapper.dataset.displayMode;
 
     switch (currentMode) {
@@ -1139,14 +1251,53 @@ class SmartWebTranslator {
         // 切换到只显示翻译
         wrapper.innerHTML = `<span class="translated-text">${translatedText}</span>`;
         wrapper.dataset.displayMode = 'translated';
-        wrapper.title = '点击查看原文和翻译';
+        wrapper.title = thinkingProcess ? '点击查看思考过程' : '点击查看原文和翻译';
         break;
       case 'translated':
-        // 切换回内联显示（原文 [翻译]）
-        wrapper.innerHTML = `
+        // 如果有思考过程，显示思考过程；否则返回内联显示
+        if (thinkingProcess && this.settings?.showThinkingProcess) {
+          wrapper.innerHTML = `
+            <div class="thinking-content" style="
+              background: #f0f8ff;
+              border-left: 4px solid #2196F3;
+              padding: 8px;
+              margin: 4px 0;
+              border-radius: 4px;
+              font-size: 12px;
+              color: #666;
+            ">
+              <div class="thinking-label" style="font-weight: bold; color: #2196F3; margin-bottom: 4px;">
+                🧠 AI思考过程:
+              </div>
+              <div class="thinking-text">${thinkingProcess}</div>
+            </div>
+          `;
+          wrapper.dataset.displayMode = 'thinking';
+          wrapper.title = '点击返回内联显示';
+        } else {
+          // 切换回内联显示（原文 [翻译]）
+          let content = `
+            <span class="original-text">${originalText}</span>
+            <span class="translation-inline">[${translatedText}]</span>
+          `;
+          if (thinkingProcess && this.settings?.showThinkingProcess) {
+            content += `<span class="thinking-indicator" title="点击查看AI思考过程">🧠</span>`;
+          }
+          wrapper.innerHTML = content;
+          wrapper.dataset.displayMode = 'inline';
+          wrapper.title = '点击切换显示模式';
+        }
+        break;
+      case 'thinking':
+        // 从思考过程切换回内联显示
+        let content = `
           <span class="original-text">${originalText}</span>
           <span class="translation-inline">[${translatedText}]</span>
         `;
+        if (thinkingProcess && this.settings?.showThinkingProcess) {
+          content += `<span class="thinking-indicator" title="点击查看AI思考过程">🧠</span>`;
+        }
+        wrapper.innerHTML = content;
         wrapper.dataset.displayMode = 'inline';
         wrapper.title = '点击切换显示模式';
         break;
@@ -1269,7 +1420,14 @@ class SmartWebTranslator {
         if (response.error) {
           reject(new Error(response.error));
         } else {
-          resolve(response.translatedText);
+          // 处理新的响应格式，兼容旧格式
+          if (response.translatedText !== undefined) {
+            // 新格式：包含thinking process
+            resolve(response);
+          } else {
+            // 旧格式：只有翻译文本
+            resolve({ translatedText: response });
+          }
         }
       };
 
@@ -1433,7 +1591,7 @@ class SmartWebTranslator {
       isTranslating: this.isTranslating,
       hasButton: !!document.getElementById('smart-translator-btn'),
       translatedCount: this.translatedElements.size,
-      version: '2.1.7-event-conflict-fix'
+      version: '2.2.0-thinking-multimodal'
     };
   }
 
@@ -1443,6 +1601,397 @@ class SmartWebTranslator {
       await this.initializationPromise;
     }
     return this.isInitialized;
+  }
+
+  // 初始化图片理解功能
+  initImageUnderstanding() {
+    console.log('🖼️ 初始化图片理解功能...');
+
+    // 查找页面中的图片
+    this.observeImages();
+  }
+
+  // 观察页面中的图片元素
+  observeImages() {
+    // 处理现有图片
+    this.processExistingImages();
+
+    // 监听新加载的图片
+    const observer = new MutationObserver((mutations) => {
+      mutations.forEach((mutation) => {
+        mutation.addedNodes.forEach((node) => {
+          if (node.nodeType === Node.ELEMENT_NODE) {
+            // 处理新添加的图片
+            if (node.tagName === 'IMG') {
+              this.setupImageInteraction(node);
+            }
+            // 处理包含图片的容器
+            const images = node.querySelectorAll?.('img');
+            if (images) {
+              images.forEach(img => this.setupImageInteraction(img));
+            }
+          }
+        });
+      });
+    });
+
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true
+    });
+  }
+
+  // 处理现有图片
+  processExistingImages() {
+    const images = document.querySelectorAll('img');
+    console.log(`🖼️ 找到 ${images.length} 个图片元素`);
+
+    images.forEach(img => this.setupImageInteraction(img));
+  }
+
+  // 为图片设置交互
+  setupImageInteraction(img) {
+    // 避免重复处理
+    if (img.dataset.translatorProcessed) {
+      return;
+    }
+    img.dataset.translatorProcessed = 'true';
+
+    // 检查图片是否有效
+    if (!this.isValidImage(img)) {
+      return;
+    }
+
+    const mode = this.settings?.imageProcessingMode || 'hover';
+
+    switch (mode) {
+      case 'hover':
+        this.setupImageHover(img);
+        break;
+      case 'click':
+        this.setupImageClick(img);
+        break;
+      case 'auto':
+        this.setupImageAuto(img);
+        break;
+      case 'manual':
+        this.setupImageManual(img);
+        break;
+    }
+  }
+
+  // 检查图片是否有效
+  isValidImage(img) {
+    // 检查图片大小
+    if (img.naturalWidth < 50 || img.naturalHeight < 50) {
+      return false;
+    }
+
+    // 检查是否是装饰性图片
+    const decorativeClasses = ['icon', 'logo', 'avatar', 'emoji', 'decoration'];
+    const className = img.className?.toLowerCase() || '';
+    if (decorativeClasses.some(cls => className.includes(cls))) {
+      return false;
+    }
+
+    // 检查alt文本
+    const alt = img.alt?.toLowerCase() || '';
+    if (alt.includes('decoration') || alt.includes('icon')) {
+      return false;
+    }
+
+    return true;
+  }
+
+  // 悬停模式
+  setupImageHover(img) {
+    let hoverTimeout;
+    let popup = null;
+
+    img.addEventListener('mouseenter', (e) => {
+      hoverTimeout = setTimeout(() => {
+        this.showImageAnalysisPopup(img, e.clientX, e.clientY);
+      }, 1000); // 1秒后显示
+    });
+
+    img.addEventListener('mouseleave', () => {
+      clearTimeout(hoverTimeout);
+      this.hideImagePopup();
+    });
+  }
+
+  // 点击模式
+  setupImageClick(img) {
+    img.style.cursor = 'pointer';
+    img.title = '点击分析图片内容';
+
+    img.addEventListener('click', (e) => {
+      e.preventDefault();
+      this.showImageAnalysisPopup(img, e.clientX, e.clientY);
+    });
+  }
+
+  // 自动模式
+  setupImageAuto(img) {
+    // 图片加载完成后自动分析
+    if (img.complete) {
+      this.analyzeImageContent(img);
+    } else {
+      img.addEventListener('load', () => {
+        this.analyzeImageContent(img);
+      });
+    }
+  }
+
+  // 手动模式
+  setupImageManual(img) {
+    // 添加分析按钮
+    const button = document.createElement('div');
+    button.className = 'image-analysis-btn';
+    button.innerHTML = '🔍';
+    button.style.cssText = `
+      position: absolute;
+      top: 5px;
+      right: 5px;
+      background: rgba(0,0,0,0.7);
+      color: white;
+      border-radius: 50%;
+      width: 30px;
+      height: 30px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 14px;
+      z-index: 1000;
+      opacity: 0;
+      transition: opacity 0.3s;
+    `;
+
+    // 创建容器
+    const container = document.createElement('div');
+    container.style.position = 'relative';
+    container.style.display = 'inline-block';
+
+    img.parentNode.insertBefore(container, img);
+    container.appendChild(img);
+    container.appendChild(button);
+
+    // 悬停显示按钮
+    container.addEventListener('mouseenter', () => {
+      button.style.opacity = '1';
+    });
+
+    container.addEventListener('mouseleave', () => {
+      button.style.opacity = '0';
+    });
+
+    // 点击分析
+    button.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.analyzeImageContent(img);
+    });
+  }
+
+  // 显示图片分析弹窗
+  async showImageAnalysisPopup(img, x, y) {
+    this.hideImagePopup(); // 先隐藏现有弹窗
+
+    const popup = document.createElement('div');
+    popup.className = 'image-analysis-popup';
+    popup.style.cssText = `
+      position: fixed;
+      left: ${Math.min(x, window.innerWidth - 320)}px;
+      top: ${Math.max(10, y - 100)}px;
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.25);
+      padding: 16px;
+      max-width: 300px;
+      z-index: 10002;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      border: 2px solid #667eea;
+    `;
+
+    popup.innerHTML = `
+      <div style="display: flex; align-items: center; margin-bottom: 12px;">
+        <span style="font-size: 18px; margin-right: 8px;">🖼️</span>
+        <span style="font-weight: bold;">图片内容分析</span>
+      </div>
+      <div class="analysis-content">
+        <div style="display: flex; align-items: center; color: #666;">
+          <span class="loading-spinner" style="margin-right: 8px;">🔄</span>
+          <span>AI正在分析图片...</span>
+        </div>
+      </div>
+    `;
+
+    document.body.appendChild(popup);
+    this.currentImagePopup = popup;
+
+    // 开始分析
+    try {
+      const result = await this.analyzeImageContent(img);
+      if (this.currentImagePopup === popup) {
+        this.updateImagePopupContent(popup, result);
+      }
+    } catch (error) {
+      if (this.currentImagePopup === popup) {
+        this.updateImagePopupContent(popup, { error: error.message });
+      }
+    }
+
+    // 5秒后自动隐藏
+    setTimeout(() => {
+      if (this.currentImagePopup === popup) {
+        this.hideImagePopup();
+      }
+    }, 5000);
+  }
+
+  // 更新弹窗内容
+  updateImagePopupContent(popup, result) {
+    const contentDiv = popup.querySelector('.analysis-content');
+
+    if (result.error) {
+      contentDiv.innerHTML = `
+        <div style="color: #f44336;">
+          <span style="margin-right: 8px;">❌</span>
+          <span>分析失败: ${result.error}</span>
+        </div>
+      `;
+    } else {
+      let content = `
+        <div style="margin-bottom: 8px;">
+          <strong>🔍 图片描述:</strong>
+        </div>
+        <div style="margin-bottom: 12px; color: #333; line-height: 1.4;">
+          ${result.analysisResult}
+        </div>
+      `;
+
+      if (result.thinkingProcess && this.settings?.showThinkingProcess) {
+        content += `
+          <div style="margin-top: 12px; padding-top: 12px; border-top: 1px solid #eee;">
+            <div style="font-size: 12px; color: #666; margin-bottom: 4px;">
+              <strong>🧠 AI思考过程:</strong>
+            </div>
+            <div style="font-size: 11px; color: #888; line-height: 1.3;">
+              ${result.thinkingProcess.substring(0, 200)}...
+            </div>
+          </div>
+        `;
+      }
+
+      contentDiv.innerHTML = content;
+    }
+  }
+
+  // 隐藏图片弹窗
+  hideImagePopup() {
+    if (this.currentImagePopup) {
+      this.currentImagePopup.remove();
+      this.currentImagePopup = null;
+    }
+  }
+
+  // 分析图片内容
+  async analyzeImageContent(img) {
+    try {
+      console.log('🖼️ 开始分析图片:', img.src);
+
+      // 转换图片为base64
+      const imageDataResponse = await new Promise((resolve, reject) => {
+        chrome.runtime.sendMessage({
+          action: 'convertImageToBase64',
+          imageUrl: img.src
+        }, (response) => {
+          if (response.error) {
+            reject(new Error(response.error));
+          } else {
+            resolve(response);
+          }
+        });
+      });
+
+      // 发送分析请求
+      const analysisResponse = await new Promise((resolve, reject) => {
+        chrome.runtime.sendMessage({
+          action: 'analyzeImage',
+          imageData: imageDataResponse.imageData
+        }, (response) => {
+          if (response.error) {
+            reject(new Error(response.error));
+          } else {
+            resolve(response);
+          }
+        });
+      });
+
+      console.log('✅ 图片分析完成:', analysisResponse);
+      return analysisResponse;
+
+    } catch (error) {
+      console.error('❌ 图片分析失败:', error);
+      throw error;
+    }
+  }
+
+  // 停止翻译
+  stopTranslation() {
+    if (this.abortController) {
+      this.abortController.abort();
+      this.abortController = null;
+    }
+
+    this.isTranslating = false;
+    this.translationQueue = [];
+
+    // 更新UI
+    this.updateTranslationUI(false);
+    this.showNotification('翻译已停止', 'info');
+  }
+
+  // 更新翻译UI状态
+  updateTranslationUI(isTranslating, progress = null) {
+    const icon = document.querySelector('.translator-icon');
+    const progressElement = document.getElementById('translation-progress');
+    const stopButton = document.getElementById('stop-translation');
+    const translateButton = document.getElementById('translate-page');
+
+    if (icon) {
+      if (isTranslating) {
+        icon.classList.add('translating');
+      } else {
+        icon.classList.remove('translating');
+      }
+    }
+
+    if (stopButton) {
+      stopButton.style.display = isTranslating ? 'flex' : 'none';
+    }
+
+    if (translateButton) {
+      translateButton.style.display = isTranslating ? 'none' : 'flex';
+    }
+
+    if (progressElement) {
+      if (isTranslating && progress) {
+        progressElement.style.display = 'block';
+        const progressBar = progressElement.querySelector('.progress-fill');
+        const progressText = progressElement.querySelector('.progress-text');
+
+        const percentage = Math.round((progress.completed / progress.total) * 100);
+        if (progressBar) {
+          progressBar.style.width = percentage + '%';
+        }
+        if (progressText) {
+          progressText.textContent = `翻译中... ${progress.completed}/${progress.total}`;
+        }
+      } else {
+        progressElement.style.display = 'none';
+      }
+    }
   }
 }
 
@@ -1463,7 +2012,7 @@ function isPDFPage() {
 
 // 初始化翻译器
 if (!isPDFPage()) {
-  console.log('=== Smart Web Translator v2.1.7-event-conflict-fix ===');
+  console.log('=== Smart Web Translator v2.2.0-thinking-multimodal ===');
   console.log('加载时间:', new Date().toLocaleTimeString());
   console.log('PDF检查通过，开始创建实例...');
 

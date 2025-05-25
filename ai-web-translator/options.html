@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Web Translator - 设置</title>
+    <link rel="stylesheet" href="options.css">
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <div class="header-content">
+                <div class="logo">🌐</div>
+                <div class="header-text">
+                    <h1>AI Web Translator</h1>
+                    <p>基于AI的智能网页翻译 - 支持Thinking & 多模态</p>
+                </div>
+            </div>
+        </header>
+
+        <main class="main-content">
+            <form id="settings-form">
+                <!-- 基本设置 -->
+                <section class="settings-section">
+                    <h2>基本设置</h2>
+
+                    <div class="form-group">
+                        <label for="isEnabled">
+                            <input type="checkbox" id="isEnabled">
+                            启用翻译功能
+                        </label>
+                        <p class="help-text">勾选后插件将在网页上显示翻译按钮</p>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="targetLanguage">目标语言</label>
+                        <select id="targetLanguage">
+                            <option value="zh-CN">中文 (简体)</option>
+                            <option value="zh-TW">中文 (繁体)</option>
+                            <option value="en">English</option>
+                            <option value="ja">日本語</option>
+                            <option value="ko">한국어</option>
+                            <option value="fr">Français</option>
+                            <option value="es">Español</option>
+                            <option value="de">Deutsch</option>
+                            <option value="ru">Русский</option>
+                            <option value="pt">Português</option>
+                            <option value="it">Italiano</option>
+                            <option value="ar">العربية</option>
+                        </select>
+                        <p class="help-text">选择网页内容翻译的目标语言</p>
+                    </div>
+                </section>
+
+                <!-- 模型配置 -->
+                <section class="settings-section">
+                    <h2>🤖 AI模型配置</h2>
+
+                    <div class="info-box">
+                        <h4>💡 配置说明</h4>
+                        <p>每个模型都可以单独配置其能力和参数。根据模型特性选择相应的能力支持：</p>
+                        <ul>
+                            <li><strong>🧠 Thinking</strong>：支持思考过程的模型（如Claude-3.5-sonnet-thinking, o1等）</li>
+                            <li><strong>👁️ Vision</strong>：支持图片理解的多模态模型（如GPT-4V, Claude-3-Opus等）</li>
+                            <li><strong>🦙 Ollama</strong>：本地运行的模型（如qwen2.5, llava等）</li>
+                        </ul>
+                    </div>
+
+                    <!-- 当前使用的模型 -->
+                    <div class="form-group">
+                        <label for="activeModel">当前翻译模型</label>
+                        <select id="activeModel">
+                            <option value="">请选择模型</option>
+                        </select>
+                        <p class="help-text">选择用于页面翻译的主要模型</p>
+                    </div>
+
+                    <!-- 模型列表 -->
+                    <div class="models-container">
+                        <div class="models-header">
+                            <h3>配置的模型列表</h3>
+                            <button type="button" id="add-model" class="btn btn-secondary btn-sm">
+                                <span class="btn-icon">➕</span>
+                                添加模型
+                            </button>
+                        </div>
+
+                        <div id="models-list" class="models-list">
+                            <!-- 模型配置项将动态生成 -->
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 性能设置 -->
+                <section class="settings-section">
+                    <h2>🚀 性能设置</h2>
+
+                    <div class="form-group">
+                        <label for="concurrentLimit">并发翻译数量</label>
+                        <div class="input-with-help">
+                            <input type="range" id="concurrentLimit" min="1" max="10" value="3">
+                            <span class="range-value" id="concurrentLimitValue">3</span>
+                        </div>
+                        <p class="help-text">同时进行翻译的文本片段数量。数值越大翻译越快，但会增加CPU负载</p>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="batchSize">批处理大小</label>
+                        <input type="number" id="batchSize" min="1" max="20" value="5">
+                        <p class="help-text">每批处理的文本块数量</p>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="maxTextLength">最大文本长度</label>
+                        <input type="number" id="maxTextLength" min="50" max="1000" value="300">
+                        <p class="help-text">单个文本块的最大字符数，超过此长度的文本将被分割</p>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="timeout">请求超时 (秒)</label>
+                        <input type="number" id="timeout" min="5" max="120" value="30">
+                        <p class="help-text">单次翻译请求的超时时间</p>
+                    </div>
+                </section>
+
+                <!-- 高级功能设置 -->
+                <section class="settings-section">
+                    <h2>🔧 高级功能</h2>
+
+                    <div class="form-group">
+                        <label for="showThinkingProcess">
+                            <input type="checkbox" id="showThinkingProcess">
+                            显示AI思考过程
+                        </label>
+                        <p class="help-text">对于支持thinking的模型，显示其思考过程（仅在模型支持时生效）</p>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="enableImageUnderstanding">
+                            <input type="checkbox" id="enableImageUnderstanding">
+                            启用图片内容理解
+                        </label>
+                        <p class="help-text">自动识别网页中的图片并使用多模态模型理解图片内容</p>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="imageProcessingMode">图片处理模式</label>
+                        <select id="imageProcessingMode">
+                            <option value="hover">悬停显示</option>
+                            <option value="click">点击显示</option>
+                            <option value="auto">自动处理</option>
+                            <option value="manual">手动选择</option>
+                        </select>
+                        <p class="help-text">选择如何触发图片内容理解</p>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="imageMaxSize">图片最大尺寸 (KB)</label>
+                        <input type="number" id="imageMaxSize" min="100" max="5000" value="1024">
+                        <p class="help-text">处理图片的最大文件大小，超过此大小的图片将被压缩</p>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="imageLanguage">图片理解语言</label>
+                        <select id="imageLanguage">
+                            <option value="same">与翻译语言相同</option>
+                            <option value="zh-CN">中文</option>
+                            <option value="en">English</option>
+                            <option value="ja">日本語</option>
+                        </select>
+                        <p class="help-text">AI分析图片时使用的语言</p>
+                    </div>
+                </section>
+
+                <!-- 操作按钮 -->
+                <div class="form-actions">
+                    <button type="button" id="test-connection" class="btn btn-secondary">
+                        <span class="btn-icon">🔗</span>
+                        测试当前模型
+                    </button>
+                    <button type="submit" class="btn btn-primary">
+                        <span class="btn-icon">💾</span>
+                        保存设置
+                    </button>
+                    <button type="button" id="reset-settings" class="btn btn-danger">
+                        <span class="btn-icon">🔄</span>
+                        重置设置
+                    </button>
+                </div>
+            </form>
+
+            <!-- 状态显示 -->
+            <div id="status-message" class="status-message" style="display: none;"></div>
+        </main>
+
+        <footer class="footer">
+            <p>&copy; 2024 AI Web Translator v2.2.0 - Enhanced Edition</p>
+            <p>
+                <a href="https://ollama.ai" target="_blank">Ollama官网</a> |
+                <a href="#" id="export-settings">导出设置</a> |
+                <a href="#" id="import-settings">导入设置</a>
+            </p>
+        </footer>
+    </div>
+
+    <!-- 模型配置弹窗 -->
+    <div id="model-config-modal" class="modal" style="display: none;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modal-title">配置AI模型</h3>
+                <button type="button" class="modal-close" id="close-modal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="model-form">
+                    <div class="form-group">
+                        <label for="modelName">模型名称</label>
+                        <input type="text" id="modelName" placeholder="例如：qwen2.5:7b, gpt-4, claude-3-opus">
+                        <p class="help-text">输入准确的模型名称</p>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="modelDisplayName">显示名称</label>
+                        <input type="text" id="modelDisplayName" placeholder="例如：千问2.5 7B, GPT-4, Claude-3 Opus">
+                        <p class="help-text">自定义显示名称，便于识别</p>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="modelProvider">服务提供商</label>
+                        <select id="modelProvider">
+                            <option value="ollama">Ollama (本地)</option>
+                            <option value="openai">OpenAI</option>
+                            <option value="anthropic">Anthropic</option>
+                            <option value="custom">自定义API</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="modelApiUrl">API地址</label>
+                        <input type="url" id="modelApiUrl" placeholder="API地址">
+                        <p class="help-text">模型的API地址</p>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="modelApiKey">API密钥</label>
+                        <input type="password" id="modelApiKey" placeholder="API密钥 (本地模型可留空)">
+                        <p class="help-text">如果需要API密钥，请输入</p>
+                    </div>
+
+                    <div class="form-group">
+                        <label>模型能力</label>
+                        <div class="checkbox-group">
+                            <label>
+                                <input type="checkbox" id="modelSupportsThinking">
+                                🧠 支持Thinking (思考过程)
+                            </label>
+                            <label>
+                                <input type="checkbox" id="modelSupportsVision">
+                                👁️ 支持Vision (图片理解)
+                            </label>
+                        </div>
+                        <p class="help-text">根据模型实际能力勾选相应选项</p>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="modelTemperature">创造性 (Temperature)</label>
+                        <div class="input-with-help">
+                            <input type="range" id="modelTemperature" min="0" max="1" step="0.1" value="0.1">
+                            <span class="range-value" id="modelTemperatureValue">0.1</span>
+                        </div>
+                        <p class="help-text">控制翻译的创造性，推荐0.1-0.3</p>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="modelMaxTokens">最大输出长度</label>
+                        <input type="number" id="modelMaxTokens" min="50" max="4000" value="500">
+                        <p class="help-text">AI生成翻译的最大长度</p>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" id="save-model" class="btn btn-primary">保存模型</button>
+                <button type="button" id="cancel-model" class="btn btn-secondary">取消</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="options.js"></script>
+</body>
+</html>

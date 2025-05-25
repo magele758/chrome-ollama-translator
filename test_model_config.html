@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>模型配置测试页面</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            line-height: 1.6;
+        }
+        .test-section {
+            background: #f5f5f5;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 20px 0;
+            border-left: 4px solid #667eea;
+        }
+        .instructions {
+            background: #e3f2fd;
+            border-radius: 8px;
+            padding: 15px;
+            margin: 20px 0;
+        }
+        .warning {
+            background: #fff3cd;
+            border: 1px solid #ffeaa7;
+            border-radius: 8px;
+            padding: 15px;
+            margin: 20px 0;
+            color: #856404;
+        }
+        .status {
+            background: #d4edda;
+            border: 1px solid #c3e6cb;
+            border-radius: 8px;
+            padding: 15px;
+            margin: 20px 0;
+            color: #155724;
+        }
+        code {
+            background: #f1f1f1;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: Monaco, Consolas, monospace;
+        }
+        .step {
+            margin: 10px 0;
+            padding: 10px;
+            background: white;
+            border-radius: 6px;
+            border: 1px solid #ddd;
+        }
+        h1, h2 {
+            color: #333;
+        }
+        .version {
+            color: #666;
+            font-size: 14px;
+            margin: 10px 0;
+        }
+    </style>
+</head>
+<body>
+    <h1>🧪 AI Web Translator v2.2.0 - 模型配置测试</h1>
+
+    <div class="version">
+        测试时间: <span id="test-time"></span><br>
+        插件版本: v2.2.0 Enhanced Edition
+    </div>
+
+    <div class="instructions">
+        <h3>📋 测试步骤说明</h3>
+        <p>这个页面用于测试新的模型配置系统。请按照以下步骤进行：</p>
+
+        <div class="step">
+            <strong>步骤 1:</strong> 确保插件已安装并重新加载
+        </div>
+
+        <div class="step">
+            <strong>步骤 2:</strong> 右键点击插件图标 → 选项，打开设置页面
+        </div>
+
+        <div class="step">
+            <strong>步骤 3:</strong> 在"AI模型配置"部分，点击"添加模型"按钮
+        </div>
+
+        <div class="step">
+            <strong>步骤 4:</strong> 配置一个模型（推荐使用Ollama的qwen2.5:7b或OpenAI的GPT-4）
+        </div>
+
+        <div class="step">
+            <strong>步骤 5:</strong> 在"当前翻译模型"下拉框中选择刚配置的模型
+        </div>
+
+        <div class="step">
+            <strong>步骤 6:</strong> 启用翻译功能，保存设置
+        </div>
+
+        <div class="step">
+            <strong>步骤 7:</strong> 回到这个页面，点击右下角的翻译按钮测试翻译功能
+        </div>
+    </div>
+
+    <div class="warning">
+        <h4>⚠️ 常见问题</h4>
+        <ul>
+            <li><strong>问题：</strong>显示"请先在设置中配置并选择翻译模型"</li>
+            <li><strong>解决：</strong>确保已经添加模型并在"当前翻译模型"中选择了它</li>
+        </ul>
+        <ul>
+            <li><strong>问题：</strong>翻译失败或无响应</li>
+            <li><strong>解决：</strong>检查API地址、密钥配置，或使用"测试当前模型"功能验证</li>
+        </ul>
+    </div>
+
+    <div class="test-section">
+        <h2>🔤 测试文本区域</h2>
+        <p>Hello, this is a test paragraph for translation. The new model configuration system allows you to manage multiple AI models with different capabilities.</p>
+
+        <p>This enhanced version supports thinking models like Claude-3.5-sonnet-thinking and o1-preview, as well as vision models like GPT-4V and LLaVA.</p>
+
+        <p>每个模型都可以单独配置其能力和参数，包括thinking支持、vision支持、API地址、温度等参数。</p>
+
+        <h3>功能特性列表：</h3>
+        <ul>
+            <li>支持多种AI服务商（Ollama、OpenAI、Anthropic、自定义）</li>
+            <li>每个模型独立的能力配置（Thinking、Vision）</li>
+            <li>Cherry Studio风格的现代界面</li>
+            <li>智能模型选择和验证</li>
+            <li>内置常用模型模板</li>
+        </ul>
+    </div>
+
+    <div class="test-section">
+        <h2>🖼️ 图片测试区域</h2>
+        <p>如果你配置了支持Vision的模型，可以测试图片理解功能：</p>
+        <img src="https://via.placeholder.com/400x200/667eea/white?text=Test+Image+for+Vision+Model"
+             alt="测试图片"
+             style="max-width: 100%; border-radius: 8px; margin: 10px 0;">
+        <p><em>注意：需要在设置中启用"图片内容理解"功能</em></p>
+    </div>
+
+    <div class="status">
+        <h4>✅ 预期结果</h4>
+        <p>如果配置正确，你应该能够：</p>
+        <ul>
+            <li>在设置页面看到已配置的模型卡片</li>
+            <li>成功选择并保存活动模型</li>
+            <li>点击浮动翻译按钮成功翻译页面内容</li>
+            <li>在console中看到使用的模型信息</li>
+        </ul>
+    </div>
+
+    <div class="test-section">
+        <h2>🔧 调试信息</h2>
+        <p>打开浏览器开发者工具（F12），在Console标签中查看以下信息：</p>
+        <ul>
+            <li>插件加载日志</li>
+            <li>设置获取和验证过程</li>
+            <li>翻译请求和响应</li>
+            <li>模型配置详情</li>
+        </ul>
+
+        <button onclick="checkConfiguration()" style="
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            margin: 10px 0;
+        ">检查当前配置</button>
+
+        <div id="config-output" style="
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 6px;
+            padding: 15px;
+            margin: 10px 0;
+            font-family: Monaco, Consolas, monospace;
+            font-size: 12px;
+            white-space: pre-wrap;
+            max-height: 300px;
+            overflow-y: auto;
+        "></div>
+    </div>
+
+    <script>
+        // 更新测试时间
+        document.getElementById('test-time').textContent = new Date().toLocaleString();
+
+        // 检查配置信息
+        async function checkConfiguration() {
+            const output = document.getElementById('config-output');
+            output.textContent = '正在检查配置...';
+
+            try {
+                // 发送消息给background script获取设置
+                chrome.runtime.sendMessage({ action: 'getSettings' }, (settings) => {
+                    if (chrome.runtime.lastError) {
+                        output.textContent = '错误: ' + chrome.runtime.lastError.message;
+                        return;
+                    }
+
+                    let configInfo = '=== 当前插件配置 ===\n\n';
+                    configInfo += `启用状态: ${settings.isEnabled ? '✅ 已启用' : '❌ 未启用'}\n`;
+                    configInfo += `目标语言: ${settings.targetLanguage}\n`;
+                    configInfo += `活动模型ID: ${settings.activeModelId || '未设置'}\n\n`;
+
+                    configInfo += '=== 已配置的模型 ===\n';
+                    if (settings.models && Object.keys(settings.models).length > 0) {
+                        Object.entries(settings.models).forEach(([id, model]) => {
+                            configInfo += `\n[${id}]${settings.activeModelId === id ? ' (当前使用)' : ''}\n`;
+                            configInfo += `  名称: ${model.name}\n`;
+                            configInfo += `  显示名: ${model.displayName || '未设置'}\n`;
+                            configInfo += `  提供商: ${model.provider}\n`;
+                            configInfo += `  API地址: ${model.apiUrl}\n`;
+                            configInfo += `  支持Thinking: ${model.supportsThinking ? '是' : '否'}\n`;
+                            configInfo += `  支持Vision: ${model.supportsVision ? '是' : '否'}\n`;
+                        });
+                    } else {
+                        configInfo += '❌ 未配置任何模型\n';
+                    }
+
+                    configInfo += '\n=== 性能设置 ===\n';
+                    configInfo += `并发限制: ${settings.concurrentLimit}\n`;
+                    configInfo += `批处理大小: ${settings.batchSize}\n`;
+                    configInfo += `最大文本长度: ${settings.maxTextLength}\n`;
+                    configInfo += `请求超时: ${settings.timeout}秒\n`;
+
+                    configInfo += '\n=== 高级功能 ===\n';
+                    configInfo += `显示思考过程: ${settings.showThinkingProcess ? '是' : '否'}\n`;
+                    configInfo += `图片理解: ${settings.enableImageUnderstanding ? '是' : '否'}\n`;
+                    configInfo += `图片处理模式: ${settings.imageProcessingMode}\n`;
+
+                    output.textContent = configInfo;
+                });
+            } catch (error) {
+                output.textContent = '检查配置时出错: ' + error.message;
+            }
+        }
+
+        // 页面加载完成后自动检查配置
+        document.addEventListener('DOMContentLoaded', () => {
+            setTimeout(checkConfiguration, 1000);
+        });
+    </script>
+</body>
+</html>
