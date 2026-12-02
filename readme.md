@@ -1,6 +1,61 @@
-# AI Web Translator - 智能网页翻译插件
+# Chrome Ollama Translator — 零 API 账单，一键切换网页双语和原文
 
-一个基于大语言模型的Chrome浏览器扩展，支持实时翻译网页内容。
+家里已经跑着 Ollama，不必再每年买网页翻译会员。60 秒内完成本机检查并加载扩展：零 API 账单，网页文字留在本机，一键切换双语和原文。
+
+## 90 秒快速体验
+
+本机已有 Ollama 时，克隆后跑检查和打包。这两条脚本都在仓库根目录。
+
+```bash
+git clone --depth 1 git@github.com:magele758/chrome-ollama-translator.git
+cd chrome-ollama-translator
+chmod +x check_ollama.sh package.sh quick_test.sh
+./check_ollama.sh
+./package.sh
+```
+
+`check_ollama.sh` 检查本机有没有 Ollama、进程是否在跑、`11434` 端口和已安装模型。`package.sh` 把扩展文件收进 `ai-web-translator/`，系统里有 `zip` 时再打成压缩包。然后：
+
+1. 打开 `chrome://extensions/`，开启开发者模式。
+2. 「加载已解压的扩展程序」，选择仓库根目录（`manifest.json` 所在处），或选择刚生成的 `ai-web-translator/`。
+3. 设置里把 Ollama 地址填成 `http://localhost:11434/v1/chat/completions`，模型名填 `./check_ollama.sh` 列出的名字。
+4. 打开一篇普通网页，点右上角绿色地球做翻译，再点一次回到原文。
+
+没有配置 SSH 时，用同一仓库的 HTTPS 克隆地址替换第一行。不要再为传统翻译插件加一层代理转发。
+
+## 诚实对比（/vs）
+
+| 维度 | 本项目 | 常见替代方案 / 旧工作流 |
+| --- | --- | --- |
+| 费用与隐私 | 零 API 账单，网页文字默认发到本机 Ollama | 每年买网页翻译会员，正文经常离开本机 |
+| 接入本机模型 | 设置里填本机地址和模型名 | 为传统翻译插件再配一层代理转发 |
+| 小语种与术语表 | 取决于你本机的模型，没有团队术语库 | 付费翻译和浏览器自带翻译在小语种、术语表上仍然更好 |
+| 安装 | 需要开发者模式加载解压扩展 | 商店里的成品扩展一点即装，仍然更省事 |
+
+## 不适用边界（When Not to Use）
+
+- 不适合本机没有 Ollama、也不打算安装本地模型的人。
+- 不适合要翻译图片或视频里的文字。多媒体内容暂不支持；浏览器里打开的文字版 PDF 可以。
+- 不适合 Firefox / Safari。这是 Chrome 扩展。
+- 不适合需要云端团队术语表、审校流程或开箱会员的人。
+- Limitations: 翻译质量等于本机模型的质量。插件不自带模型权重。
+- When not to use: 上面任一条就是你的主任务时，继续用付费翻译或浏览器自带翻译。
+
+## 实机演示与验证
+
+仓库里没有演示 GIF。60 秒体验：Ollama 已启动时运行 `./quick_test.sh`，它会请求 `http://localhost:11434/`；再运行 `./check_ollama.sh`，确认端口和模型。加载扩展后打开一篇普通网页，点绿色地球，正文应被替换；再点一次恢复原文。
+
+## 唯一出口
+
+本仓库是免费楔子。要在侧栏里用自己的钥匙对当前页做问答，只走这一条。
+
+桥接尖刀：`chromegate`
+
+https://github.com/magele758/chromegate
+
+---
+
+一个基于大语言模型的 Chrome 浏览器扩展，支持实时翻译网页内容。界面名称仍是 AI Web Translator。
 
 ## ✨ 功能特色
 
