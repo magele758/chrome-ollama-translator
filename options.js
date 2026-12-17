@@ -10,6 +10,7 @@ class EnhancedOptionsController {
       // 基本设置
       isEnabled: false,
       targetLanguage: 'zh-CN',
+      glossary: [],
       activeModelId: '', // 当前使用的模型ID
 
       // 性能设置
@@ -172,6 +173,8 @@ class EnhancedOptionsController {
       // 基本设置
       document.getElementById('isEnabled').checked = this.settings.isEnabled || false;
       document.getElementById('targetLanguage').value = this.settings.targetLanguage || 'zh-CN';
+      const glossaryEl = document.getElementById('glossary');
+      if (glossaryEl) glossaryEl.value = this.formatGlossary(this.settings.glossary);
 
       // 性能设置
       this.setRangeValue('concurrentLimit', this.settings.concurrentLimit || 3);
@@ -502,6 +505,31 @@ class EnhancedOptionsController {
     }
   }
 
+  formatGlossary(glossary) {
+    const entries = globalThis.BatchTranslator?.normalizeGlossary
+      ? globalThis.BatchTranslator.normalizeGlossary(glossary)
+      : (Array.isArray(glossary) ? glossary : []);
+    return entries
+      .filter((entry) => entry && entry.source && entry.target)
+      .slice(0, 50)
+      .map((entry) => `${entry.source} => ${entry.target}`)
+      .join('\n');
+  }
+
+  readGlossary() {
+    const raw = document.getElementById('glossary')?.value || '';
+    if (globalThis.BatchTranslator?.normalizeGlossary) {
+      return globalThis.BatchTranslator.normalizeGlossary(raw);
+    }
+    return this.formatGlossary(raw).split('\n').filter(Boolean).map((line) => {
+      const arrow = line.indexOf('=>');
+      return {
+        source: line.slice(0, arrow).trim(),
+        target: line.slice(arrow + 2).trim()
+      };
+    }).filter((entry) => entry.source && entry.target).slice(0, 50);
+  }
+
   // 收集表单数据
   collectFormData() {
     const modelsData = {};
@@ -513,6 +541,7 @@ class EnhancedOptionsController {
       // 基本设置
       isEnabled: document.getElementById('isEnabled').checked,
       targetLanguage: document.getElementById('targetLanguage').value,
+      glossary: this.readGlossary(),
       activeModelId: document.getElementById('activeModel').value,
 
       // 性能设置
@@ -725,6 +754,9 @@ class EnhancedOptionsController {
       }
       if (settings.targetLanguage) {
         document.getElementById('targetLanguage').value = settings.targetLanguage;
+      }
+      if (settings.glossary && document.getElementById('glossary')) {
+        document.getElementById('glossary').value = this.formatGlossary(settings.glossary);
       }
       if (settings.activeModelId) {
         document.getElementById('activeModel').value = settings.activeModelId;
