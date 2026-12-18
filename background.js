@@ -1,4 +1,10 @@
 // 后台脚本 - 处理插件的核心逻辑
+try {
+  importScripts('lib/batch-translator.js');
+} catch (error) {
+  // 非 Service Worker（例如页面脚本重复加载）下忽略
+}
+
 class TranslationService {
   constructor() {
     this.defaultSettings = {
@@ -21,7 +27,10 @@ class TranslationService {
       imageLanguage: 'same',
 
       // 模型配置
-      models: {}
+      models: {},
+
+      // 术语表，最多 50 条 source => target
+      glossary: []
     };
   }
 
@@ -103,33 +112,86 @@ class TranslationService {
   }
 
   buildTranslationRequest(text, model, settings) {
-    const systemPrompt = `You are a professional translator. Translate the following text to ${settings.targetLanguage}. Only return the translated text, no explanations or additional content.`;
+    const bt = globalThis.BatchTranslator;
+    let requestBody;
+    if (bt?.buildSingleTranslationRequest) {
+      requestBody = bt.buildSingleTranslationRequest(text, {
+        targetLanguage: settings.targetLanguage,
+        glossary: settings.glossary,
+        model: model.name
+      });
+    } else {
+      requestBody = {
+        model: model.name,
+        messages: [
+          {
+            role: 'system',
+            content: `You are a professional translator. Translate the following text to ${settings.targetLanguage}. Only return the translated text, no explanations or additional content.`
+          },
+          {
+            role: 'user',
+            content: text
+          }
+        ],
+        stream: false
+      };
+    }
 
-    const requestBody = {
-      model: model.name,
-      messages: [
-        {
-          role: 'system',
-          content: systemPrompt
-        },
-        {
-          role: 'user',
-          content: text
-        }
-      ],
-      stream: false
-    };
-
-    // 添加模型参数
+    if (!requestBody.model) requestBody.model = model.name;
     if (model.temperature !== undefined) {
       requestBody.temperature = parseFloat(model.temperature);
     }
-
     if (model.maxTokens && model.maxTokens > 0) {
       requestBody.max_tokens = parseInt(model.maxTokens);
     }
 
     return requestBody;
+  }
+
+  async translateBatch(items, settings) {
+    const bt = globalThis.BatchTranslator;
+    if (!bt?.buildBatchTranslationRequest || !bt?.parseBatchTranslationResponse) {
+      throw new Error('批量翻译模块未加载');
+    }
+
+    const model = this.getActiveModel(settings);
+    const glossary = settings.glossary || [];
+    const chunks = bt.chunkTranslationItems(items || []);
+    const translations = {};
+    const failedIds = [];
+
+    for (const chunk of chunks) {
+      const requestBody = bt.buildBatchTranslationRequest(chunk, {
+        targetLanguage: settings.targetLanguage,
+        glossary,
+        model: model.name
+      });
+      if (model.temperature !== undefined) {
+        requestBody.temperature = parseFloat(model.temperature);
+      }
+      if (model.maxTokens && model.maxTokens > 0) {
+        requestBody.max_tokens = parseInt(model.maxTokens);
+      }
+
+      try {
+        const response = await this.sendApiRequest(model, requestBody, settings);
+        const parsed = bt.parseBatchTranslationResponse(response, chunk.map((item) => item.id));
+        if (!parsed.ok) {
+          failedIds.push(...chunk.map((item) => String(item.id)));
+          continue;
+        }
+        Object.assign(translations, parsed.translations);
+      } catch (error) {
+        console.error('批量翻译失败，该批回退逐节点:', error);
+        failedIds.push(...chunk.map((item) => String(item.id)));
+      }
+    }
+
+    return {
+      ok: failedIds.length === 0,
+      translations,
+      failedIds
+    };
   }
 
   async sendApiRequest(model, requestBody, settings) {
@@ -378,6 +440,13 @@ Please respond in ${targetLanguage}.`
 
 const translationService = new TranslationService();
 
+function applyRequestOverrides(settings, request) {
+  const next = { ...settings };
+  if (request.glossary) next.glossary = request.glossary;
+  if (request.targetLanguage) next.targetLanguage = request.targetLanguage;
+  return next;
+}
+
 // 处理来自内容脚本的消息
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   console.log('Background received message:', request.action);
@@ -420,6 +489,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
           settings = await translationService.getSettings();
         }
 
+        settings = applyRequestOverrides(settings, request);
         const result = await translationService.translateText(request.text, settings);
         sendResponse(result);
       } catch (error) {
@@ -429,6 +499,24 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     };
 
     processTranslation();
+    return true;
+  } else if (request.action === 'translateBatch') {
+    (async () => {
+      try {
+        let settings = await translationService.getSettings();
+        settings = applyRequestOverrides(settings, request);
+        const result = await translationService.translateBatch(request.items || [], settings);
+        sendResponse(result);
+      } catch (error) {
+        console.error('Batch translation error:', error);
+        sendResponse({
+          ok: false,
+          translations: {},
+          failedIds: (request.items || []).map((item) => String(item.id)),
+          error: error.message || 'Batch translation failed'
+        });
+      }
+    })();
     return true;
   } else if (request.action === 'analyzeImage') {
     // 处理图片分析请求

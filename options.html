@@ -50,6 +50,12 @@
                         </select>
                         <p class="help-text">选择网页内容翻译的目标语言</p>
                     </div>
+
+                    <div class="form-group">
+                        <label for="glossary">术语表（可选，最多 50 条）</label>
+                        <textarea id="glossary" rows="6" placeholder="Kubernetes => 库伯内特斯&#10;Ollama => 奥拉玛"></textarea>
+                        <p class="help-text">每行一条 <code>source => target</code>，翻译时按映射钉死专名，禁止改译。默认模型模板为 qwen2.5:7b；需要更高术语一致性时，可在 Ollama 填入翻译专用模型名，扩展不下载权重。</p>
+                    </div>
                 </section>
 
                 <!-- 模型配置 -->
@@ -215,7 +221,7 @@
                     <div class="form-group">
                         <label for="modelName">模型名称</label>
                         <input type="text" id="modelName" placeholder="例如：qwen2.5:7b, gpt-4, claude-3-opus">
-                        <p class="help-text">输入准确的模型名称</p>
+                        <p class="help-text">默认模板为 qwen2.5:7b。需要更高术语一致性时，可在 Ollama 填入翻译专用模型名，扩展不下载权重。</p>
                     </div>
 
                     <div class="form-group">
@@ -284,6 +290,7 @@
         </div>
     </div>
 
+    <script src="lib/batch-translator.js"></script>
     <script src="options.js"></script>
 </body>
 </html>

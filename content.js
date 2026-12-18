@@ -1015,72 +1015,188 @@ class SmartWebTranslator {
     }
   }
 
-  // 批量翻译处理
-  async batchTranslateNodes(textNodes) {
-    const settings = this.settings;
-    const concurrentLimit = Math.min(settings.concurrentLimit || 3, 10); // 限制最大并发数
-    const batchSize = settings.batchSize || 5;
+  buildTranslationCacheKey(text) {
+    const targetLanguage = this.settings?.targetLanguage || 'zh-CN';
+    const glossary = this.settings?.glossary || [];
+    if (globalThis.BatchTranslator?.buildCacheKey) {
+      return globalThis.BatchTranslator.buildCacheKey(targetLanguage, glossary, text);
+    }
+    return `${targetLanguage}|${text}`;
+  }
 
+  sendRuntimeMessage(payload) {
+    return new Promise((resolve, reject) => {
+      if (this.abortController?.signal.aborted) {
+        reject(new AbortError('Translation aborted'));
+        return;
+      }
+      const signal = this.abortController?.signal;
+      const onAbort = () => reject(new AbortError('Translation aborted'));
+      if (signal) signal.addEventListener('abort', onAbort, { once: true });
+
+      try {
+        chrome.runtime.sendMessage(payload, (response) => {
+          if (signal) signal.removeEventListener('abort', onAbort);
+          if (signal?.aborted) {
+            reject(new AbortError('Translation aborted'));
+            return;
+          }
+          if (chrome.runtime.lastError) {
+            reject(new Error(chrome.runtime.lastError.message));
+            return;
+          }
+          if (response?.error && response.ok !== false) {
+            reject(new Error(response.error));
+            return;
+          }
+          if (response?.error && !response.failedIds && response.translations == null) {
+            reject(new Error(response.error));
+            return;
+          }
+          resolve(response);
+        });
+      } catch (error) {
+        if (signal) signal.removeEventListener('abort', onAbort);
+        reject(error);
+      }
+    });
+  }
+
+  // 批量翻译处理：每批最多 8 条或 1500 字；失败的那一批回退逐节点
+  async batchTranslateNodes(textNodes) {
+    const settings = this.settings || {};
+    const maxLength = settings.maxTextLength || 300;
+    const bt = globalThis.BatchTranslator;
     let completed = 0;
     const total = textNodes.length;
 
-    // 将节点分批处理
-    for (let i = 0; i < textNodes.length; i += batchSize) {
-      if (this.abortController.signal.aborted) {
-        throw new Error('Translation aborted');
+    const report = () => {
+      completed += 1;
+      this.updateTranslationUI(true, {
+        completed,
+        total,
+        percentage: total ? Math.round((completed / total) * 100) : 100
+      });
+    };
+    const ensureNotAborted = () => {
+      if (this.abortController?.signal.aborted) {
+        throw new AbortError('Translation aborted');
       }
+    };
 
-      const batch = textNodes.slice(i, i + batchSize);
-      const translatePromises = [];
+    const shorts = [];
+    const deferred = [];
+    textNodes.forEach((node, index) => {
+      const text = node.textContent?.trim() || '';
+      if (!text || text.length > maxLength) {
+        deferred.push(node);
+        return;
+      }
+      shorts.push({ id: `n${index}`, text, node });
+    });
 
-      // 为每个批次创建并发翻译任务
-      for (let j = 0; j < batch.length; j += concurrentLimit) {
-        if (this.abortController.signal.aborted) {
-          throw new Error('Translation aborted');
+    const chunks = bt?.chunkTranslationItems
+      ? bt.chunkTranslationItems(shorts.map(({ id, text }) => ({ id, text })))
+      : [shorts.map(({ id, text }) => ({ id, text }))];
+    const byId = new Map(shorts.map((job) => [String(job.id), job]));
+
+    for (const chunk of chunks) {
+      ensureNotAborted();
+      const pending = [];
+      for (const item of chunk) {
+        const job = byId.get(String(item.id));
+        if (!job) continue;
+        if (this.translatedElements.has(job.node)) {
+          report();
+          continue;
         }
+        const cacheKey = this.buildTranslationCacheKey(job.text);
+        if (this.translationCache.has(cacheKey)) {
+          this.addTranslationOverlay(job.node, job.text, this.translationCache.get(cacheKey));
+          report();
+          continue;
+        }
+        pending.push(job);
+      }
+      if (!pending.length) continue;
 
-        const concurrentBatch = batch.slice(j, j + concurrentLimit);
-
-        const concurrentPromises = concurrentBatch.map(async (node) => {
-          if (this.abortController.signal.aborted) {
-            throw new Error('Translation aborted');
-          }
-
-          try {
-            await this.translateNode(node);
-            completed++;
-
-            // 更新进度
-            this.updateTranslationUI(true, {
-              completed,
-              total,
-              percentage: Math.round((completed / total) * 100)
-            });
-          } catch (error) {
-            if (error.name !== 'AbortError') {
-              console.warn('Failed to translate node:', error);
-            }
-            throw error;
-          }
-        });
-
-        translatePromises.push(...concurrentPromises);
+      const seen = new Set();
+      const unique = [];
+      const aliases = [];
+      for (const job of pending) {
+        const cacheKey = this.buildTranslationCacheKey(job.text);
+        if (seen.has(cacheKey)) aliases.push(job);
+        else {
+          seen.add(cacheKey);
+          unique.push(job);
+        }
       }
 
-      // 等待当前批次完成
+      let translations = {};
+      let failedIds = new Set();
       try {
-        await Promise.all(translatePromises);
-      } catch (error) {
-        if (error.message === 'Translation aborted') {
-          throw new AbortError('Translation aborted');
+        const response = await this.sendRuntimeMessage({
+          action: 'translateBatch',
+          items: unique.map(({ id, text }) => ({ id, text })),
+          glossary: settings.glossary || [],
+          targetLanguage: settings.targetLanguage
+        });
+        translations = response?.translations || {};
+        failedIds = new Set((response?.failedIds || []).map(String));
+        if (!response || response.ok === false) {
+          if (failedIds.size === 0) {
+            unique.forEach((job) => failedIds.add(String(job.id)));
+          }
         }
-        throw error;
+      } catch (error) {
+        if (error.name === 'AbortError') throw error;
+        console.warn('Batch request failed, falling back this batch:', error);
+        failedIds = new Set(unique.map((job) => String(job.id)));
+        translations = {};
       }
 
-      // 批次间短暂延迟，避免过载
-      if (i + batchSize < textNodes.length && !this.abortController.signal.aborted) {
-        await new Promise(resolve => setTimeout(resolve, 100));
+      for (const job of unique) {
+        ensureNotAborted();
+        const translated = translations[String(job.id)];
+        if (!failedIds.has(String(job.id)) && translated) {
+          const value = { translatedText: translated };
+          this.translationCache.set(this.buildTranslationCacheKey(job.text), value);
+          this.addTranslationOverlay(job.node, job.text, value);
+          report();
+        } else {
+          try {
+            await this.translateNode(job.node);
+          } catch (error) {
+            if (error.name === 'AbortError') throw error;
+          }
+          report();
+        }
       }
+
+      for (const job of aliases) {
+        ensureNotAborted();
+        const cacheKey = this.buildTranslationCacheKey(job.text);
+        if (this.translationCache.has(cacheKey)) {
+          this.addTranslationOverlay(job.node, job.text, this.translationCache.get(cacheKey));
+        } else {
+          try {
+            await this.translateNode(job.node);
+          } catch (error) {
+            if (error.name === 'AbortError') throw error;
+          }
+        }
+        report();
+      }
+    }
+
+    for (const node of deferred) {
+      ensureNotAborted();
+      try {
+        await this.translateNode(node);
+      } catch (error) {
+        if (error.name === 'AbortError') throw error;
+      }
+      report();
     }
   }
 
@@ -1356,7 +1472,10 @@ class SmartWebTranslator {
       if (this.selectionPopup === popup) { // 确保弹窗没有被替换
         const translatedDiv = popup.querySelector('.translated-text');
         if (translatedDiv) {
-          translatedDiv.textContent = translatedText;
+          const plain = typeof translatedText === 'string'
+            ? translatedText
+            : (translatedText?.translatedText || '');
+          translatedDiv.textContent = plain;
         }
       }
     } catch (error) {
@@ -1384,20 +1503,8 @@ class SmartWebTranslator {
   }
 
   async translateText(text) {
-    // 检查缓存
-    if (this.translationCache.has(text)) {
-      return this.translationCache.get(text);
-    }
-
     try {
-      const translatedText = await this.translateTextDirect(text);
-
-      // 缓存结果
-      if (translatedText) {
-        this.translationCache.set(text, translatedText);
-      }
-
-      return translatedText;
+      return await this.translateTextDirect(text);
     } catch (error) {
       console.error('Translation error:', error);
       throw error;
@@ -1409,40 +1516,25 @@ class SmartWebTranslator {
       throw new AbortError('Translation aborted');
     }
 
-    return new Promise((resolve, reject) => {
-      // 如果已经中止，直接拒绝
-      if (this.abortController?.signal.aborted) {
-        reject(new AbortError('Translation aborted'));
-        return;
-      }
+    const cacheKey = this.buildTranslationCacheKey(text);
+    if (this.translationCache.has(cacheKey)) {
+      return this.translationCache.get(cacheKey);
+    }
 
-      const messageHandler = (response) => {
-        if (response.error) {
-          reject(new Error(response.error));
-        } else {
-          // 处理新的响应格式，兼容旧格式
-          if (response.translatedText !== undefined) {
-            // 新格式：包含thinking process
-            resolve(response);
-          } else {
-            // 旧格式：只有翻译文本
-            resolve({ translatedText: response });
-          }
-        }
-      };
-
-      // 监听中止信号
-      if (this.abortController) {
-        this.abortController.signal.addEventListener('abort', () => {
-          reject(new AbortError('Translation aborted'));
-        });
-      }
-
-      chrome.runtime.sendMessage(
-        { action: 'translate', text: text },
-        messageHandler
-      );
+    const response = await this.sendRuntimeMessage({
+      action: 'translate',
+      text,
+      glossary: this.settings?.glossary || [],
+      targetLanguage: this.settings?.targetLanguage
     });
+
+    const normalized = response && response.translatedText !== undefined
+      ? response
+      : { translatedText: response };
+    if (normalized?.translatedText) {
+      this.translationCache.set(cacheKey, normalized);
+    }
+    return normalized;
   }
 
   // 初始化键盘快捷键
